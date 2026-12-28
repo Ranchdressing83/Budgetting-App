@@ -1,3 +1,4 @@
+import { formatMoney } from './moneyUtils';
 import { INVESTMENT_CATEGORIES, SOCIAL_CATEGORIES } from '../constants/categories';
 import {
   calculateBudgetSpending,
@@ -210,7 +211,7 @@ export function generateInsights(transactions, budgets) {
     insights.push({
       type: 'weekly',
       title: 'Weekly Spending Comparison',
-      message: `You spent ${absChange.toFixed(0)}% ${changeDirection} this week compared to last week ($${currentWeekSpending.toFixed(2)} vs $${previousWeekSpending.toFixed(2)}).`,
+      message: `You spent ${absChange.toFixed(0)}% ${changeDirection} this week compared to last week (${formatMoney(currentWeekSpending)} vs ${formatMoney(previousWeekSpending)}).`,
     });
   }
   
@@ -225,7 +226,7 @@ export function generateInsights(transactions, budgets) {
       insights.push({
         type: 'weekly',
         title: 'Biggest Category This Week',
-        message: `Your biggest category this week was ${biggestCategory[0]} with $${biggestCategory[1].toFixed(2)} spent.`,
+        message: `Your biggest category this week was ${biggestCategory[0]} with ${formatMoney(biggestCategory[1])} spent.`,
       });
     }
   }
@@ -257,7 +258,7 @@ export function generateInsights(transactions, budgets) {
       insights.push({
         type: 'weekly',
         title: 'Category Increase This Week',
-        message: `Your ${largestIncrease.category} spending increased by $${largestIncrease.change.toFixed(2)} this week compared to last week.`,
+        message: `Your ${largestIncrease.category} spending increased by ${formatMoney(largestIncrease.change)} this week compared to last week.`,
       });
     }
     
@@ -270,7 +271,7 @@ export function generateInsights(transactions, budgets) {
       insights.push({
         type: 'weekly',
         title: 'Category Decrease This Week',
-        message: `Your ${largestDecrease.category} spending decreased by $${Math.abs(largestDecrease.change).toFixed(2)} this week compared to last week.`,
+        message: `Your ${largestDecrease.category} spending decreased by ${formatMoney(Math.abs(largestDecrease.change))} this week compared to last week.`,
       });
     }
   }
@@ -288,7 +289,7 @@ export function generateInsights(transactions, budgets) {
     insights.push({
       type: 'monthly',
       title: 'Monthly Spending Comparison',
-      message: `You spent ${absChange.toFixed(0)}% ${changeDirection} this month compared to last month ($${currentMonthSpending.toFixed(2)} vs $${previousMonthSpending.toFixed(2)}).`,
+      message: `You spent ${absChange.toFixed(0)}% ${changeDirection} this month compared to last month (${formatMoney(currentMonthSpending)} vs ${formatMoney(previousMonthSpending)}).`,
     });
   }
   
@@ -303,7 +304,7 @@ export function generateInsights(transactions, budgets) {
       insights.push({
         type: 'monthly',
         title: 'Biggest Category This Month',
-        message: `Your biggest category this month was ${biggestCategory[0]} with $${biggestCategory[1].toFixed(2)} spent.`,
+        message: `Your biggest category this month was ${biggestCategory[0]} with ${formatMoney(biggestCategory[1])} spent.`,
       });
     }
   }
@@ -335,7 +336,7 @@ export function generateInsights(transactions, budgets) {
       insights.push({
         type: 'monthly',
         title: 'Category Increase This Month',
-        message: `Your ${largestIncrease.category} spending increased by $${largestIncrease.change.toFixed(2)} (${Math.abs(largestIncrease.percentChange).toFixed(0)}%) this month compared to last month.`,
+        message: `Your ${largestIncrease.category} spending increased by ${formatMoney(largestIncrease.change)} (${Math.abs(largestIncrease.percentChange).toFixed(0)}%) this month compared to last month.`,
       });
     }
     
@@ -348,7 +349,7 @@ export function generateInsights(transactions, budgets) {
       insights.push({
         type: 'monthly',
         title: 'Category Decrease This Month',
-        message: `Your ${largestDecrease.category} spending decreased by $${Math.abs(largestDecrease.change).toFixed(2)} (${Math.abs(largestDecrease.percentChange).toFixed(0)}%) this month compared to last month.`,
+        message: `Your ${largestDecrease.category} spending decreased by ${formatMoney(Math.abs(largestDecrease.change))} (${Math.abs(largestDecrease.percentChange).toFixed(0)}%) this month compared to last month.`,
       });
     }
   }
@@ -373,14 +374,14 @@ export function generateInsights(transactions, budgets) {
         insights.push({
           type: 'category',
           title: `${category} Weekly Trend`,
-          message: `You spent ${Math.abs(weekPercentChange).toFixed(0)}% ${direction} on ${category} this week compared to last week ($${currentWeekCatTotal.toFixed(2)} vs $${previousWeekCatTotal.toFixed(2)}).`,
+          message: `You spent ${Math.abs(weekPercentChange).toFixed(0)}% ${direction} on ${category} this week compared to last week (${formatMoney(currentWeekCatTotal)} vs ${formatMoney(previousWeekCatTotal)}).`,
         });
       }
     } else if (currentWeekCatTotal > 0 && previousWeekCatTotal === 0) {
       insights.push({
         type: 'category',
         title: `${category} Weekly Trend`,
-        message: `You spent $${currentWeekCatTotal.toFixed(2)} on ${category} this week, but nothing last week.`,
+        message: `You spent ${formatMoney(currentWeekCatTotal)} on ${category} this week, but nothing last week.`,
       });
     }
     
@@ -397,14 +398,14 @@ export function generateInsights(transactions, budgets) {
         insights.push({
           type: 'category',
           title: `${category} Monthly Trend`,
-          message: `You spent ${Math.abs(monthPercentChange).toFixed(0)}% ${direction} on ${category} this month compared to last month ($${currentMonthCatTotal.toFixed(2)} vs $${previousMonthCatTotal.toFixed(2)}).`,
+          message: `You spent ${Math.abs(monthPercentChange).toFixed(0)}% ${direction} on ${category} this month compared to last month (${formatMoney(currentMonthCatTotal)} vs ${formatMoney(previousMonthCatTotal)}).`,
         });
       }
     } else if (currentMonthCatTotal > 0 && previousMonthCatTotal === 0) {
       insights.push({
         type: 'category',
         title: `${category} Monthly Trend`,
-        message: `You spent $${currentMonthCatTotal.toFixed(2)} on ${category} this month, but nothing last month.`,
+        message: `You spent ${formatMoney(currentMonthCatTotal)} on ${category} this month, but nothing last month.`,
       });
     }
   });
@@ -441,13 +442,13 @@ export function generateInsights(transactions, budgets) {
             insights.push({
               type: 'budget',
               title: 'Budget Alert',
-              message: `You've gone over your ${budgetLabel} bi-weekly budget this period ($${currentSpending.toFixed(2)} of $${budgetAmount.toFixed(2)}).`,
+              message: `You've gone over your ${budgetLabel} bi-weekly budget this period (${formatMoney(currentSpending)} of ${formatMoney(budgetAmount)}).`,
             });
           } else if (currentSpending > 0 && currentSpending < budgetAmount * 0.5) {
             insights.push({
               type: 'budget',
               title: 'Budget Opportunity',
-              message: `Your ${budgetLabel} spending is well under budget this bi-weekly period ($${currentSpending.toFixed(2)} of $${budgetAmount.toFixed(2)}).`,
+              message: `Your ${budgetLabel} spending is well under budget this bi-weekly period (${formatMoney(currentSpending)} of ${formatMoney(budgetAmount)}).`,
             });
           }
           return;
@@ -471,7 +472,7 @@ export function generateInsights(transactions, budgets) {
           insights.push({
             type: 'budget',
             title: 'Budget Opportunity',
-            message: `Your ${budgetLabel} spending is well under budget this month ($${currentSpending.toFixed(2)} of $${budgetAmount.toFixed(2)}).`,
+            message: `Your ${budgetLabel} spending is well under budget this month (${formatMoney(currentSpending)} of ${formatMoney(budgetAmount)}).`,
           });
         }
 
@@ -514,14 +515,14 @@ export function generateInsights(transactions, budgets) {
     const breakdownText = investmentBreakdown
       .map((item) => {
         const label = item.category.replace('Investments - ', '').toLowerCase();
-        return `$${item.total.toFixed(2)} ${label}`;
+        return `${formatMoney(item.total)} ${label}`;
       })
       .join(', ');
 
     insights.push({
       type: 'monthly',
       title: 'Wealth Building',
-      message: `You contributed $${investmentTotal.toFixed(2)} to investments this month (${breakdownText}).`,
+      message: `You contributed ${formatMoney(investmentTotal)} to investments this month (${breakdownText}).`,
     });
   }
 
@@ -530,7 +531,7 @@ export function generateInsights(transactions, budgets) {
     insights.push({
       type: 'monthly',
       title: 'Wealth Building',
-      message: `You saved $${savingsTotal.toFixed(2)} this month.`,
+      message: `You saved ${formatMoney(savingsTotal)} this month.`,
     });
   }
 
@@ -540,7 +541,7 @@ export function generateInsights(transactions, budgets) {
     insights.unshift({
       type: 'social',
       title: 'Social Life Spending',
-      message: `Social spending: $${social.monthlySocialSpend.toFixed(2)} across ${social.socialDays} social day${social.socialDays === 1 ? '' : 's'} (avg $${social.averageCostPerSocialDay.toFixed(0)}/night).`,
+      message: `Social spending: ${formatMoney(social.monthlySocialSpend)} across ${social.socialDays} social day${social.socialDays === 1 ? '' : 's'} (avg $${social.averageCostPerSocialDay.toFixed(0)}/night).`,
     });
   }
 

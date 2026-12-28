@@ -1,12 +1,13 @@
+import { Text } from '@/components/AppText';
 import { COLORS } from '@/constants/colors';
 import { formatCurrency, formatPaceLabel, formatSignedCurrency } from '@/utils/scorecardUtils';
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 function getPaceColor(paceDelta) {
   if (paceDelta == null) return COLORS.gray;
   if (Math.abs(paceDelta) <= 2) return COLORS.primary;
-  if (paceDelta < 0) return COLORS.accent;
+  if (paceDelta < 0) return COLORS.income;
   if (paceDelta <= 10) return COLORS.warning;
   return COLORS.error;
 }
@@ -31,10 +32,10 @@ function ScorecardRow({ label, value, valueColor }) {
 
 function GradeBadge({ grade }) {
   const gradeColors = {
-    A: COLORS.accent,
-    B: COLORS.primary,
+    A: COLORS.primary,
+    B: COLORS.accent,
     C: COLORS.warning,
-    D: '#FF7043',
+    D: COLORS.warning,
     F: COLORS.error,
   };
 
@@ -66,7 +67,7 @@ export default function FinancialScorecard({ scorecard, compact = false }) {
   const subtitle = periodLabel || monthLabel;
   const spendingLabel = fixedCosts != null ? 'Lifestyle Spending' : 'Spending';
 
-  const netCashFlowColor = netCashFlow >= 0 ? COLORS.accent : COLORS.error;
+  const netCashFlowColor = netCashFlow >= 0 ? COLORS.income : COLORS.error;
 
   if (compact) {
     return (
@@ -156,7 +157,7 @@ export default function FinancialScorecard({ scorecard, compact = false }) {
           <ScorecardRow
             label="Available Spending Remaining"
             value={formatCurrency(availableSpendingRemaining)}
-            valueColor={availableSpendingRemaining >= 0 ? COLORS.accent : COLORS.error}
+            valueColor={availableSpendingRemaining >= 0 ? COLORS.income : COLORS.error}
           />
         )}
       </View>
@@ -167,15 +168,10 @@ export default function FinancialScorecard({ scorecard, compact = false }) {
 const styles = StyleSheet.create({
   card: {
     backgroundColor: COLORS.tileBackground,
-    borderRadius: 8,
+    borderRadius: 24,
     borderWidth: 1,
     borderColor: COLORS.lightGray,
     padding: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.1,
-    shadowRadius: 2,
-    elevation: 2,
   },
   header: {
     flexDirection: 'row',
@@ -249,7 +245,7 @@ const styles = StyleSheet.create({
     marginTop: 16,
     marginBottom: 4,
     padding: 14,
-    borderRadius: 8,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: COLORS.lightGray,
   },

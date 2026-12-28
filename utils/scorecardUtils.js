@@ -10,6 +10,7 @@ import {
 } from './budgetUtils';
 import { getMonthKey } from './insightsUtils';
 import { calculatePeriodSummary } from './monthlySummaryUtils';
+import { formatMoney } from './moneyUtils';
 
 function calculateBudgetGrade(spending, overallBudgetAmount, periodProgress = null) {
   if (!overallBudgetAmount || overallBudgetAmount <= 0) return null;
@@ -181,11 +182,11 @@ export function calculateMonthlyScorecard(transactions, budgets, date = new Date
 }
 
 export function formatCurrency(amount) {
-  const prefix = amount >= 0 ? '$' : '-$';
-  return `${prefix}${Math.abs(amount).toFixed(2)}`;
+  const prefix = amount >= 0 ? '' : '-';
+  return `${prefix}${formatMoney(Math.abs(amount))}`;
 }
 
 export function formatSignedCurrency(amount) {
-  const prefix = amount >= 0 ? '+$' : '-$';
-  return `${prefix}${Math.abs(amount).toFixed(2)}`;
+  const prefix = amount >= 0 ? '+' : '-';
+  return `${prefix}${formatMoney(Math.abs(amount))}`;
 }
