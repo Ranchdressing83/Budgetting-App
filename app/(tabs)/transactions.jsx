@@ -1,12 +1,14 @@
+import ScreenHeader from '@/components/ScreenHeader';
 import { useBudget } from '@/components/BudgetContext';
 import BudgetHealthWidget from '@/components/BudgetHealthWidget';
 import CategoryPicker from '@/components/CategoryPicker';
 import DatePickerPanel from '@/components/DatePickerPanel';
+import FixedPayment from '@/components/FixedPayment';
 import { useIncomeSchedules } from '@/components/IncomeScheduleContext';
 import { useSubscriptions } from '@/components/SubscriptionsContext';
 import { useTransactions } from '@/components/TransactionsContext';
-import { CATEGORIES, CATEGORY_COLORS } from '@/constants/categories';
-import { COLORS } from '@/constants/colors';
+import { CATEGORY_COLORS } from '@/constants/categories';
+import { COLORS, SCREEN_CONTENT } from '@/constants/colors';
 import {
   BUDGET_PERIOD_BIWEEKLY,
   BUDGET_PERIOD_OPTIONS,
@@ -34,20 +36,16 @@ import {
 } from '@/utils/incomeScheduleUtils';
 import {
   formatSubscriptionDueRule,
-  formatFixedCostFrequency,
   FIXED_COST_FREQUENCIES,
-  getSubscriptionDueStatus,
-  getSubscriptionPeriodKey,
-  isSubscriptionPaid,
   parseDueDay,
   parseDueMonth,
 } from '@/utils/subscriptionUtils';
-import { confirmAction, confirmDelete } from '@/utils/confirmAlert';
+import { confirmDelete } from '@/utils/confirmAlert';
 import { formatMoney, toNumber } from '@/utils/moneyUtils';
 import { showAlert } from '@/utils/showAlert';
 import { useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Image, ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
 
 // Helper to get period keys
 const getCurrentWeekKey = (date) => {
@@ -86,7 +84,7 @@ const getCurrentYearKey = (date) => {
 };
 
 export default function TransactionsScreen() {
-  const { transactions, addTransaction, deleteTransaction, updateTransaction, syncScheduledIncome, removeScheduledIncome, getExpenses, getIncome } = useTransactions();
+  const { transactions, isLoading: transactionsLoading, saveFixedPayment, addTransaction, deleteTransaction, updateTransaction, syncScheduledIncome, removeScheduledIncome, getExpenses, getIncome } = useTransactions();
   const { budgets, addBudget, updateBudget, deleteBudget } = useBudget();
   const { subscriptions, addSubscription, updateSubscription, deleteSubscription } = useSubscriptions();
   const { incomeSchedules, addIncomeSchedule, updateIncomeSchedule, deleteIncomeSchedule } = useIncomeSchedules();
@@ -121,7 +119,7 @@ export default function TransactionsScreen() {
 
   // Subscription state
   const [subscriptionAmount, setSubscriptionAmount] = useState('');
-  const [subscriptionCategory, setSubscriptionCategory] = useState('Eating Out(Solo)');
+  const [subscriptionCategory, setSubscriptionCategory] = useState(null);
   const [subscriptionName, setSubscriptionName] = useState('');
   const [subscriptionFrequency, setSubscriptionFrequency] = useState('monthly');
   const [subscriptionDueDay, setSubscriptionDueDay] = useState('1');
@@ -530,7 +528,7 @@ export default function TransactionsScreen() {
   const resetSubscriptionForm = () => {
     setSubscriptionAmount('');
     setSubscriptionName('');
-    setSubscriptionCategory('Eating Out(Solo)');
+    setSubscriptionCategory(null);
     setSubscriptionFrequency('monthly');
     setSubscriptionDueDay('1');
     setSubscriptionDueMonth('1');
@@ -538,13 +536,18 @@ export default function TransactionsScreen() {
   };
 
   const handleAddSubscription = () => {
-    const numAmount = parseFloat(subscriptionAmount);
-    if (!subscriptionAmount || isNaN(numAmount) || numAmount <= 0) {
+    const numAmount = Number(subscriptionAmount);
+    if (!Number.isFinite(numAmount) || numAmount <= 0) {
       showAlert('Invalid Amount', 'Please enter a valid amount');
       return;
     }
     if (!subscriptionName.trim()) {
       showAlert('Invalid Name', 'Please enter a fixed cost name');
+      return;
+    }
+
+    if (!subscriptionCategory) {
+      showAlert('Choose a category', 'Select a category such as Rent or Utilities.');
       return;
     }
 
@@ -564,7 +567,6 @@ export default function TransactionsScreen() {
       amount: numAmount,
       category: subscriptionCategory,
       frequency: subscriptionFrequency,
-      lastPaidPeriodKey: null,
       ...dueFields,
     });
 
@@ -595,8 +597,8 @@ export default function TransactionsScreen() {
   };
 
   const handleSaveEditSubscription = () => {
-    const numAmount = parseFloat(editSubscriptionAmount);
-    if (!editSubscriptionAmount || isNaN(numAmount) || numAmount <= 0) {
+    const numAmount = Number(editSubscriptionAmount);
+    if (!Number.isFinite(numAmount) || numAmount <= 0) {
       showAlert('Invalid Amount', 'Please enter a valid amount');
       return;
     }
@@ -625,44 +627,6 @@ export default function TransactionsScreen() {
     });
 
     handleCancelEditSubscription();
-  };
-
-  const handleMarkSubscriptionPaid = (subscription) => {
-    if (isSubscriptionPaid(subscription)) {
-      showAlert('Already Paid', 'This fixed cost is already marked paid for the current period.');
-      return;
-    }
-
-    const periodKey = getSubscriptionPeriodKey(subscription);
-    const existingExpense = transactions.find(
-      (t) =>
-        t.type === 'expense' &&
-        t.subscriptionId === subscription.id &&
-        t.subscriptionPeriodKey === periodKey
-    );
-
-    updateSubscription(subscription.id, { lastPaidPeriodKey: periodKey });
-
-    if (!existingExpense) {
-      addTransaction({
-        type: 'expense',
-        amount: subscription.amount,
-        category: subscription.category,
-        place: subscription.name,
-        date: new Date().toISOString(),
-        subscriptionId: subscription.id,
-        subscriptionPeriodKey: periodKey,
-      });
-    }
-  };
-
-  const handleUnmarkSubscriptionPaid = (subscription) => {
-    confirmAction(
-      'Unmark Paid',
-      'Remove the paid status for this period? The logged expense will not be deleted.',
-      'Unmark',
-      () => updateSubscription(subscription.id, { lastPaidPeriodKey: null })
-    );
   };
 
   const handleDeleteSubscription = (id) => {
@@ -1341,7 +1305,7 @@ export default function TransactionsScreen() {
               <Switch
                 value={isRecurring}
                 onValueChange={setIsRecurring}
-                trackColor={{ false: '#e0e0e0', true: '#9D5CE9' }}
+                trackColor={{ false: '#e0e0e0', true: COLORS.primary }}
                 thumbColor={isRecurring ? '#fff' : '#f4f3f4'}
               />
               <Text style={styles.switchLabel}>
@@ -1493,7 +1457,7 @@ export default function TransactionsScreen() {
               <Switch
                 value={editIsRecurring}
                 onValueChange={setEditIsRecurring}
-                trackColor={{ false: '#e0e0e0', true: '#9D5CE9' }}
+                trackColor={{ false: '#e0e0e0', true: COLORS.primary }}
                 thumbColor={editIsRecurring ? '#fff' : '#f4f3f4'}
               />
               <Text style={styles.switchLabel}>
@@ -1695,23 +1659,50 @@ export default function TransactionsScreen() {
     );
   };
 
-  const getDueStatusStyle = (status) => {
-    switch (status) {
-      case 'paid':
-        return styles.dueStatusPaid;
-      case 'due_today':
-        return styles.dueStatusToday;
-      case 'overdue':
-        return styles.dueStatusOverdue;
-      case 'due_soon':
-        return styles.dueStatusSoon;
-      default:
-        return styles.dueStatusUpcoming;
-    }
-  };
-
   const renderSubscriptionsView = () => (
     <>
+      <View style={styles.section}>
+        <Text style={styles.sectionTitle}>Scheduled payments</Text>
+        {subscriptions.length === 0 ? (
+          <Text style={styles.emptyText}>Add a fixed cost below to track rent, utilities, or another recurring payment.</Text>
+        ) : (
+          subscriptions.map((subscription) => (
+            <View key={subscription.id} style={styles.budgetCard}>
+              <View style={styles.budgetHeader}>
+                <View style={styles.subscriptionInfo}>
+                  <Text style={styles.budgetCategory}>{subscription.name}</Text>
+                  <Text style={styles.budgetPeriod}>
+                    {subscription.category}
+                  </Text>
+                  <Text style={styles.subscriptionDueRule}>
+                    {formatSubscriptionDueRule(subscription)}
+                  </Text>
+                </View>
+                <View style={styles.budgetActions}>
+                  <TouchableOpacity onPress={() => handleEditSubscription(subscription)}>
+                    <Text style={styles.editButton}>Edit</Text>
+                  </TouchableOpacity>
+                  <TouchableOpacity onPress={() => handleDeleteSubscription(subscription.id)}>
+                    <Text style={styles.deleteButton}>Delete</Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+              <View style={styles.budgetAmounts}>
+                <Text style={styles.budgetTotal}>
+                  {formatMoney(subscription.amount)} per payment
+                </Text>
+              </View>
+              <FixedPayment
+                key={subscription.frequency}
+                subscription={subscription}
+                transactions={transactions}
+                isLoading={transactionsLoading}
+                onSave={saveFixedPayment}
+              />
+            </View>
+          ))
+        )}
+      </View>
       {editingSubscriptionId === null ? (
         <View style={styles.form}>
           <Text style={styles.formTitle}>Add Fixed Cost</Text>
@@ -1867,64 +1858,6 @@ export default function TransactionsScreen() {
         </View>
       )}
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Your Fixed Costs</Text>
-        {subscriptions.length === 0 ? (
-          <Text style={styles.emptyText}>No fixed costs yet. Add one above!</Text>
-        ) : (
-          subscriptions.map((subscription) => {
-            const dueStatus = getSubscriptionDueStatus(subscription);
-            const isPaid = isSubscriptionPaid(subscription);
-
-            return (
-            <View key={subscription.id} style={styles.budgetCard}>
-              <View style={styles.budgetHeader}>
-                <View style={styles.subscriptionInfo}>
-                  <Text style={styles.budgetCategory}>{subscription.name}</Text>
-                  <Text style={styles.budgetPeriod}>
-                    {formatFixedCostFrequency(subscription.frequency)} • {subscription.category}
-                  </Text>
-                  <Text style={styles.subscriptionDueRule}>
-                    {formatSubscriptionDueRule(subscription)}
-                  </Text>
-                  <Text style={[styles.dueStatusText, getDueStatusStyle(dueStatus.status)]}>
-                    {dueStatus.label}
-                  </Text>
-                </View>
-                <View style={styles.budgetActions}>
-                  <TouchableOpacity onPress={() => handleEditSubscription(subscription)}>
-                    <Text style={styles.editButton}>Edit</Text>
-                  </TouchableOpacity>
-                  <TouchableOpacity onPress={() => handleDeleteSubscription(subscription.id)}>
-                    <Text style={styles.deleteButton}>Delete</Text>
-                  </TouchableOpacity>
-                </View>
-              </View>
-              <View style={styles.budgetAmounts}>
-                <Text style={styles.budgetTotal}>
-                  {formatMoney(subscription.amount)} / {formatFixedCostFrequency(subscription.frequency).toLowerCase()}
-                </Text>
-              </View>
-              <View style={styles.subscriptionPayActions}>
-                {isPaid ? (
-                  <TouchableOpacity
-                    style={styles.paidButton}
-                    onPress={() => handleUnmarkSubscriptionPaid(subscription)}>
-                    <Text style={styles.paidButtonText}>Paid ✓</Text>
-                  </TouchableOpacity>
-                ) : (
-                  <TouchableOpacity
-                    style={styles.markPaidButton}
-                    onPress={() => handleMarkSubscriptionPaid(subscription)}>
-                    <Text style={styles.markPaidButtonText}>Mark Paid</Text>
-                  </TouchableOpacity>
-                )}
-              </View>
-            </View>
-            );
-          })
-        )}
-      </View>
     </>
   );
 
@@ -1938,15 +1871,11 @@ export default function TransactionsScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <View style={styles.titleRow}>
-          <TouchableOpacity onPress={() => router.push('/(tabs)/home')} activeOpacity={0.7}>
-            <Image source={require('@/assets/images/logo.png')} style={styles.headerLogo} />
-          </TouchableOpacity>
-          <Text style={styles.title}>{getViewTitle()}</Text>
-        </View>
+      <ScreenHeader title={getViewTitle()}>
         <View style={styles.viewToggle}>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityState={{ selected: viewMode === 'expenses' }}
             style={[styles.viewToggleButton, viewMode === 'expenses' && styles.viewToggleButtonActive]}
             onPress={() => setViewMode('expenses')}>
             <Text style={[styles.viewToggleButtonText, viewMode === 'expenses' && styles.viewToggleButtonTextActive]}>
@@ -1954,13 +1883,17 @@ export default function TransactionsScreen() {
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityState={{ selected: viewMode === 'subscriptions' }}
             style={[styles.viewToggleButton, viewMode === 'subscriptions' && styles.viewToggleButtonActive]}
             onPress={() => setViewMode('subscriptions')}>
             <Text style={[styles.viewToggleButtonText, viewMode === 'subscriptions' && styles.viewToggleButtonTextActive]}>
-              Fixed
+              Fixed Costs
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityState={{ selected: viewMode === 'budget' }}
             style={[styles.viewToggleButton, viewMode === 'budget' && styles.viewToggleButtonActive]}
             onPress={() => setViewMode('budget')}>
             <Text style={[styles.viewToggleButtonText, viewMode === 'budget' && styles.viewToggleButtonTextActive]}>
@@ -1968,6 +1901,8 @@ export default function TransactionsScreen() {
             </Text>
           </TouchableOpacity>
           <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityState={{ selected: viewMode === 'income' }}
             style={[styles.viewToggleButton, viewMode === 'income' && styles.viewToggleButtonActive]}
             onPress={() => setViewMode('income')}>
             <Text style={[styles.viewToggleButtonText, viewMode === 'income' && styles.viewToggleButtonTextActive]}>
@@ -1975,9 +1910,9 @@ export default function TransactionsScreen() {
             </Text>
           </TouchableOpacity>
         </View>
-      </View>
+      </ScreenHeader>
 
-      <ScrollView ref={scrollViewRef} style={styles.content}>
+      <ScrollView ref={scrollViewRef} style={styles.content} contentContainerStyle={SCREEN_CONTENT} keyboardShouldPersistTaps="handled">
         <View ref={contentRef} collapsable={false}>
           {viewMode === 'expenses' && (
             <BudgetHealthWidget health={budgetHealth} />
@@ -1997,48 +1932,28 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.pageBackground,
   },
-  header: {
-    backgroundColor: COLORS.tileBackground,
-    padding: 20,
-    paddingTop: 60,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 16,
-    gap: 12,
-  },
-  headerLogo: {
-    width: 36,
-    height: 36,
-    borderRadius: 8,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: '#1A0B3C',
-  },
   viewToggle: {
+    marginTop: 10,
+    flexWrap: 'wrap',
     flexDirection: 'row',
     gap: 6,
   },
   viewToggleButton: {
-    paddingHorizontal: 10,
-    paddingVertical: 6,
-    borderRadius: 6,
-    backgroundColor: '#e0e0e0',
+    minHeight: 42,
+    paddingHorizontal: 12,
+    justifyContent: 'center',
+    borderRadius: 9,
+    backgroundColor: COLORS.offWhite,
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: COLORS.lightGray,
   },
   viewToggleButtonActive: {
-    backgroundColor: '#9D5CE9',
-    borderColor: '#9D5CE9',
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
   },
   viewToggleButtonText: {
     color: '#666',
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '600',
   },
   viewToggleButtonTextActive: {
@@ -2049,6 +1964,7 @@ const styles = StyleSheet.create({
   },
   form: {
     backgroundColor: COLORS.tileBackground,
+    borderRadius: 14,
     padding: 20,
     marginBottom: 10,
   },
@@ -2104,7 +2020,7 @@ const styles = StyleSheet.create({
     borderColor: '#E8D5FA',
   },
   secondaryButtonText: {
-    color: '#9D5CE9',
+    color: COLORS.primary,
     fontSize: 14,
     fontWeight: '600',
   },
@@ -2143,7 +2059,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   addPayDayText: {
-    color: '#9D5CE9',
+    color: COLORS.primary,
     fontSize: 14,
     fontWeight: '600',
   },
@@ -2155,7 +2071,7 @@ const styles = StyleSheet.create({
   },
   scheduledBadge: {
     fontSize: 11,
-    color: '#9D5CE9',
+    color: COLORS.primary,
     backgroundColor: '#F3EBFF',
     paddingHorizontal: 6,
     paddingVertical: 2,
@@ -2171,53 +2087,6 @@ const styles = StyleSheet.create({
     color: '#666',
     marginTop: 4,
   },
-  dueStatusText: {
-    fontSize: 13,
-    fontWeight: '600',
-    marginTop: 6,
-  },
-  dueStatusPaid: {
-    color: '#76E05B',
-  },
-  dueStatusToday: {
-    color: '#9D5CE9',
-  },
-  dueStatusOverdue: {
-    color: '#d32f2f',
-  },
-  dueStatusSoon: {
-    color: '#ed6c02',
-  },
-  dueStatusUpcoming: {
-    color: '#666',
-  },
-  subscriptionPayActions: {
-    marginTop: 12,
-  },
-  markPaidButton: {
-    backgroundColor: '#76E05B',
-    paddingVertical: 10,
-    borderRadius: 8,
-    alignItems: 'center',
-  },
-  markPaidButtonText: {
-    color: '#fff',
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  paidButton: {
-    backgroundColor: '#EDF9E8',
-    paddingVertical: 10,
-    borderRadius: 8,
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#76E05B',
-  },
-  paidButtonText: {
-    color: '#5CB848',
-    fontSize: 15,
-    fontWeight: '600',
-  },
   label: {
     fontSize: 16,
     fontWeight: '600',
@@ -2226,23 +2095,23 @@ const styles = StyleSheet.create({
   },
   input: {
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: COLORS.lightGray,
     borderRadius: 8,
     padding: 12,
     fontSize: 16,
     marginBottom: 20,
-    backgroundColor: '#f9f9f9',
+    backgroundColor: COLORS.offWhite,
   },
   dropdownButton: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: COLORS.lightGray,
     borderRadius: 8,
     padding: 12,
     marginBottom: 20,
-    backgroundColor: '#f9f9f9',
+    backgroundColor: COLORS.offWhite,
   },
   dropdownButtonText: {
     fontSize: 16,
@@ -2300,7 +2169,7 @@ const styles = StyleSheet.create({
   },
   checkmark: {
     fontSize: 18,
-    color: '#9D5CE9',
+    color: COLORS.primary,
     fontWeight: 'bold',
   },
   dateSection: {
@@ -2312,10 +2181,10 @@ const styles = StyleSheet.create({
   dateButton: {
     flex: 1,
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: COLORS.lightGray,
     borderRadius: 8,
     padding: 12,
-    backgroundColor: '#f9f9f9',
+    backgroundColor: COLORS.offWhite,
   },
   dateButtonText: {
     fontSize: 16,
@@ -2327,7 +2196,7 @@ const styles = StyleSheet.create({
     backgroundColor: '#f5f5f5',
     borderRadius: 8,
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: COLORS.lightGray,
   },
   clearDateText: {
     fontSize: 14,
@@ -2364,7 +2233,7 @@ const styles = StyleSheet.create({
   datePickerDoneButton: {
     paddingHorizontal: 16,
     paddingVertical: 6,
-    backgroundColor: '#9D5CE9',
+    backgroundColor: COLORS.primary,
     borderRadius: 6,
   },
   datePickerDoneText: {
@@ -2377,7 +2246,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   addButton: {
-    backgroundColor: '#9D5CE9',
+    backgroundColor: COLORS.primary,
     padding: 16,
     borderRadius: 8,
     alignItems: 'center',
@@ -2459,7 +2328,7 @@ const styles = StyleSheet.create({
   },
   editButton: {
     fontSize: 14,
-    color: '#9D5CE9',
+    color: COLORS.primary,
   },
   deleteButton: {
     fontSize: 14,
@@ -2472,7 +2341,7 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: '#f0f0f0',
     borderTopWidth: 2,
-    borderTopColor: '#9D5CE9',
+    borderTopColor: COLORS.primary,
   },
   editFormTitle: {
     fontSize: 18,
@@ -2492,7 +2361,7 @@ const styles = StyleSheet.create({
     borderRadius: 8,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: COLORS.lightGray,
   },
   cancelButtonText: {
     color: '#666',
@@ -2501,7 +2370,7 @@ const styles = StyleSheet.create({
   },
   saveButton: {
     flex: 1,
-    backgroundColor: '#9D5CE9',
+    backgroundColor: COLORS.primary,
     padding: 12,
     borderRadius: 8,
     alignItems: 'center',
@@ -2546,7 +2415,7 @@ const styles = StyleSheet.create({
   incomeAmount: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#9D5CE9',
+    color: COLORS.primary,
     marginBottom: 4,
   },
   section: {
@@ -2603,7 +2472,7 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
     borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: COLORS.lightGray,
     backgroundColor: COLORS.tileBackground,
   },
   categoryChipText: {
@@ -2633,7 +2502,7 @@ const styles = StyleSheet.create({
     color: '#666',
   },
   goToGraphsButton: {
-    backgroundColor: '#9D5CE9',
+    backgroundColor: COLORS.primary,
     padding: 16,
     borderRadius: 8,
     alignItems: 'center',
@@ -2658,7 +2527,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: '#e0e0e0',
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: COLORS.lightGray,
     alignItems: 'center',
   },
   periodSelector: {
@@ -2680,7 +2549,7 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: '#e0e0e0',
     borderWidth: 1,
-    borderColor: '#ddd',
+    borderColor: COLORS.lightGray,
     alignItems: 'center',
   },
   periodButton: {
@@ -2695,8 +2564,8 @@ const styles = StyleSheet.create({
     minHeight: 36,
   },
   periodButtonActive: {
-    backgroundColor: '#9D5CE9',
-    borderColor: '#9D5CE9',
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
   },
   periodText: {
     fontSize: 12,

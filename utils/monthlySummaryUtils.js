@@ -1,7 +1,6 @@
 import {
   countsTowardOverallBudget,
   getCategoryGroup,
-  INVESTMENT_CATEGORIES,
   WEALTH_BUILDING_CATEGORIES,
 } from '../constants/categories';
 import { getBiweeklyPeriodKey } from './budgetUtils';

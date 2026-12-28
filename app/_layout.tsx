@@ -1,4 +1,4 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from '@react-navigation/native';
+import { DefaultTheme, ThemeProvider } from '@react-navigation/native';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import 'react-native-reanimated';
@@ -11,26 +11,24 @@ import LoginScreen from '@/components/LoginScreen';
 import { SubscriptionsProvider } from '@/components/SubscriptionsContext';
 import { TransactionsProvider } from '@/components/TransactionsContext';
 import { COLORS } from '@/constants/colors';
-import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export const unstable_settings = {
   anchor: '(tabs)',
 };
 
 function AuthenticatedApp() {
-  const colorScheme = useColorScheme();
 
   return (
     <TransactionsProvider>
       <BudgetProvider>
         <SubscriptionsProvider>
           <IncomeScheduleProvider>
-            <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+            <ThemeProvider value={DefaultTheme}>
               <Stack>
                 <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
                 <Stack.Screen name="modal" options={{ presentation: 'modal', title: 'Modal' }} />
               </Stack>
-              <StatusBar style="auto" />
+              <StatusBar style="dark" />
             </ThemeProvider>
           </IncomeScheduleProvider>
         </SubscriptionsProvider>
@@ -41,13 +39,12 @@ function AuthenticatedApp() {
 
 function RootLayoutNav() {
   const { user, isLoading } = useAuth();
-  const colorScheme = useColorScheme();
 
   if (isLoading) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={COLORS.primary} />
-        <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+        <StatusBar style="dark" />
       </View>
     );
   }
@@ -56,7 +53,7 @@ function RootLayoutNav() {
     return (
       <>
         <LoginScreen />
-        <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+        <StatusBar style="dark" />
       </>
     );
   }

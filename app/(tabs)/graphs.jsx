@@ -1,3 +1,4 @@
+import ScreenHeader from '@/components/ScreenHeader';
 import { useBudget } from '@/components/BudgetContext';
 import { useTransactions } from '@/components/TransactionsContext';
 import {
@@ -6,7 +7,7 @@ import {
   getGraphCategoryLabel,
   GROUP_COLORS,
 } from '@/constants/categories';
-import { COLORS } from '@/constants/colors';
+import { COLORS, SCREEN_CONTENT } from '@/constants/colors';
 import {
   BUDGET_PERIOD_BIWEEKLY,
   calculateBudgetSpending,
@@ -26,9 +27,8 @@ import {
   getPreviousMonthKey,
 } from '@/utils/insightsUtils';
 import { formatCurrency } from '@/utils/scorecardUtils';
-import { useRouter } from 'expo-router';
 import React, { useMemo, useState } from 'react';
-import { Dimensions, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { PieChart } from 'react-native-gifted-charts';
 
 // Helper function to group transactions by bi-weekly pay period (1st–15th & 16th–end)
@@ -266,13 +266,8 @@ function prepareBudgetChartData(transactions, budgets, period, periodKey) {
   return chartData.length > 0 ? chartData : null;
 }
 
-// Screen width for chart sizing
-const screenWidth = Dimensions.get('window').width;
-
 // Component to render horizontal progress bars
 function HorizontalBudgetBars({ data, maxBudget }) {
-  const barWidth = screenWidth - 100;
-  
   return (
     <View style={{ marginTop: 8 }}>
       {data.map((item, index) => (
@@ -302,7 +297,7 @@ function HorizontalBudgetBars({ data, maxBudget }) {
             </View>
           </View>
           <View style={{ 
-            width: barWidth, 
+            width: '100%',
             height: 24, 
             backgroundColor: COLORS.lightGray, 
             borderRadius: 12,
@@ -414,7 +409,6 @@ function PeriodNavigator({ label, onPrevious, onNext, isCurrent, canGoNext = tru
 }
 
 export default function GraphsScreen() {
-  const router = useRouter();
   const { transactions } = useTransactions();
   const { getBudgetsForPeriod } = useBudget();
   const [selectedCategory, setSelectedCategory] = useState(null);
@@ -522,16 +516,10 @@ export default function GraphsScreen() {
   };
 
   return (
-    <ScrollView style={styles.container}>
-      <View style={styles.header}>
-        <View style={styles.titleRow}>
-          <TouchableOpacity onPress={() => router.push('/(tabs)/home')} activeOpacity={0.7}>
-            <Image source={require('@/assets/images/logo.png')} style={styles.headerLogo} />
-          </TouchableOpacity>
-          <Text style={styles.title}>Spending Analysis</Text>
-        </View>
+    <ScrollView style={styles.container} contentContainerStyle={SCREEN_CONTENT}>
+      <ScreenHeader title="Spending Analysis">
         {renderChartGroupingToggle()}
-      </View>
+      </ScreenHeader>
 
       {/* Bi-Weekly Summary */}
       <View style={styles.section}>
@@ -1016,28 +1004,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.pageBackground,
   },
-  header: {
-    backgroundColor: COLORS.tileBackground,
-    padding: 20,
-    paddingTop: 60,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.lightGray,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  headerLogo: {
-    width: 36,
-    height: 36,
-    borderRadius: 8,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: COLORS.primaryDark,
-  },
   chartGroupingToggle: {
     flexDirection: 'row',
     marginTop: 16,
@@ -1053,6 +1019,7 @@ const styles = StyleSheet.create({
   },
   groupingButtonActive: {
     backgroundColor: COLORS.tileBackground,
+    borderRadius: 14,
   },
   groupingButtonText: {
     fontSize: 14,
@@ -1336,12 +1303,6 @@ const rollupStyles = StyleSheet.create({
     paddingTop: 16,
     borderTopWidth: 1,
     borderTopColor: COLORS.lightGray,
-  },
-  title: {
-    fontSize: 16,
-    fontWeight: '700',
-    color: COLORS.primaryDark,
-    marginBottom: 12,
   },
   row: {
     flexDirection: 'row',

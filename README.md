@@ -57,7 +57,7 @@ If you previously used the local-only version, existing AsyncStorage data is upl
 
 ### Prerequisites
 
-- Node.js 18+
+- Node.js 20.19+
 - npm
 - iOS Simulator, Android emulator, or Expo Go on your phone
 
@@ -108,6 +108,27 @@ firebase deploy --only hosting
 Your app will be available at `https://<your-project-id>.web.app`.
 
 ## Build / install on phone
+
+### Install on an iPhone from Xcode
+
+Use a Mac with Xcode and CocoaPods installed. Keep the existing Firebase values in
+`.env` so the phone and website connect to the same Firebase project.
+
+1. Run `npm run ios:prepare` from the project folder to generate the Xcode
+   workspace and install CocoaPods dependencies.
+2. Open the `.xcworkspace` file in `ios/`. Connect and unlock your iPhone, accept
+   any trust prompts, and enable Developer Mode under **Settings → Privacy & Security**.
+3. In the app target’s **Signing & Capabilities**, turn on automatic signing
+   and select your Apple development team. Select your iPhone as the run destination.
+4. Press **Run**. The current workspace uses **Release** for the Run action, which
+   bundles the app so it can open without Metro. If you regenerate the workspace,
+   set this in **Product → Scheme → Edit Scheme → Run → Build Configuration**.
+   For a **Debug** session, switch the Run configuration to Debug and start Metro
+   with `npm start` first.
+
+After signing is set up, `npm run ios:device` builds and installs the same
+standalone Release configuration from Terminal. Sign in with the same Firebase
+account you use at [the laptop website](https://budgeting-app-57618.web.app).
 
 ### Development (Expo Go)
 

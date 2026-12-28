@@ -7,7 +7,7 @@ const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 export const FIXED_COST_FREQUENCIES = [
   { key: 'daily', label: 'Daily' },
   { key: 'weekly', label: 'Weekly' },
-  { key: 'biweekly', label: 'Bi-Weekly' },
+  { key: 'biweekly', label: 'Twice monthly' },
   { key: 'monthly', label: 'Monthly' },
   { key: 'yearly', label: 'Yearly' },
 ];
@@ -63,7 +63,7 @@ export function getDueDate(subscription, referenceDate = new Date()) {
       const targetDay = subscription.dueDayOfWeek ?? 1;
       const due = new Date(referenceDate);
       due.setHours(12, 0, 0, 0);
-      const diff = targetDay - due.getDay();
+      const diff = (targetDay + 6) % 7 - (due.getDay() + 6) % 7;
       due.setDate(due.getDate() + diff);
       return due;
     }
@@ -78,17 +78,57 @@ export function getDueDate(subscription, referenceDate = new Date()) {
   }
 }
 
-export function isSubscriptionPaid(subscription, date = new Date()) {
-  if (!subscription.lastPaidPeriodKey) return false;
-  return subscription.lastPaidPeriodKey === getSubscriptionPeriodKey(subscription, date);
+export function getAdjacentSubscriptionPeriod(subscription, date, step) {
+  const year = date.getFullYear();
+  const month = date.getMonth();
+  const day = date.getDate();
+
+  switch (subscription.frequency) {
+    case 'daily':
+      return new Date(year, month, day + step, 12);
+    case 'weekly':
+      return new Date(year, month, day + 7 * step, 12);
+    case 'biweekly': {
+      const half = (day <= 15 ? 0 : 1) + step;
+      return new Date(year, month + Math.floor(half / 2), half % 2 === 0 ? 1 : 16, 12);
+    }
+    case 'yearly':
+      return new Date(year + step, 0, 1, 12);
+    default:
+      return new Date(year, month + step, 1, 12);
+  }
 }
 
-export function getSubscriptionDueStatus(subscription, date = new Date()) {
-  if (isSubscriptionPaid(subscription, date)) {
-    return { status: 'paid', label: 'Paid this period' };
+export function getSubscriptionPayments(transactions, subscriptionId, periodKey) {
+  return transactions.filter((transaction) =>
+    transaction.type === 'expense'
+    && transaction.subscriptionId === subscriptionId
+    && transaction.subscriptionPeriodKey === periodKey
+  );
+}
+
+export function applySubscriptionPayment(transactions, subscription, periodKey, paymentDate) {
+  if (getSubscriptionPayments(transactions, subscription.id, periodKey).length > 0) {
+    return transactions;
   }
 
-  const dueDate = getDueDate(subscription, date);
+  return [...transactions, {
+    id: `fixed-${subscription.id}-${periodKey}`,
+    type: 'expense',
+    amount: subscription.amount,
+    category: subscription.category,
+    place: subscription.name,
+    date: paymentDate.toISOString(),
+    subscriptionId: subscription.id,
+    subscriptionPeriodKey: periodKey,
+  }];
+}
+
+export function getSubscriptionDueStatus(dueDate, isPaid, date = new Date()) {
+  if (isPaid) {
+    return { status: 'paid', label: 'Paid' };
+  }
+
   const today = new Date(date);
   today.setHours(0, 0, 0, 0);
   const due = new Date(dueDate);
@@ -125,7 +165,7 @@ export function formatSubscriptionDueRule(subscription) {
     case 'yearly': {
       const dueMonth = (subscription.dueMonth ?? 1) - 1;
       const dueDay = subscription.dueDay ?? 1;
-      const sampleDate = new Date(2026, dueMonth, dueDay);
+      const sampleDate = resolvePayDate(2024, dueMonth, dueDay);
       return `Due ${sampleDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })} each year`;
     }
     default:
@@ -141,13 +181,13 @@ function getDaySuffix(day) {
 }
 
 export function parseDueDay(value) {
-  const day = parseInt(value, 10);
-  if (Number.isNaN(day) || day < 1 || day > 31) return null;
+  const day = Number(value);
+  if (!Number.isInteger(day) || day < 1 || day > 31) return null;
   return day;
 }
 
 export function parseDueMonth(value) {
-  const month = parseInt(value, 10);
-  if (Number.isNaN(month) || month < 1 || month > 12) return null;
+  const month = Number(value);
+  if (!Number.isInteger(month) || month < 1 || month > 12) return null;
   return month;
 }

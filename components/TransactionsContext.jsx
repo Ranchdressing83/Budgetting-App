@@ -1,7 +1,11 @@
+import { useAuth } from '@/components/AuthContext';
+import { db } from '@/config/firebase';
+import { doc, runTransaction, serverTimestamp } from 'firebase/firestore';
 import React, { createContext, useCallback, useContext, useEffect } from 'react';
 import { normalizeCategory } from '../constants/categories';
 import { applyScheduleSync, removeScheduleTransactions } from '../utils/incomeScheduleUtils';
 import { toNumber } from '../utils/moneyUtils';
+import { applySubscriptionPayment, getSubscriptionPayments } from '../utils/subscriptionUtils';
 import { stripUndefined } from '../utils/firestoreUtils';
 import { useFirestoreSync } from '@/hooks/useFirestoreSync';
 
@@ -20,6 +24,7 @@ function normalizeTransactions(transactions) {
 }
 
 export function TransactionsProvider({ children }) {
+  const { user } = useAuth();
   const { items: transactions, setItems: setTransactions, isLoading } = useFirestoreSync(
     'transactions'
   );
@@ -52,6 +57,23 @@ export function TransactionsProvider({ children }) {
     setTransactions((prev) =>
       prev.map((t) => (t.id === id ? stripUndefined({ ...t, ...updates }) : t))
     );
+  };
+
+  const saveFixedPayment = (subscription, periodKey, paymentDate, paymentIds = []) => {
+    const ref = doc(db, 'users', user.uid, 'transactions', 'data');
+    return runTransaction(db, async (operation) => {
+      const snapshot = await operation.get(ref);
+      const items = snapshot.data()?.items ?? [];
+      const matchingPayments = paymentDate ? [] : getSubscriptionPayments(items, subscription.id, periodKey);
+      const toRemove = new Set(matchingPayments.filter((item) => paymentIds.includes(item.id)));
+      const updated = paymentDate
+        ? applySubscriptionPayment(items, subscription, periodKey, paymentDate)
+        : items.filter((item) => !toRemove.has(item));
+
+      if (updated !== items && (paymentDate || toRemove.size > 0)) {
+        operation.set(ref, { items: stripUndefined(updated), updatedAt: serverTimestamp() }, { merge: true });
+      }
+    });
   };
 
   const syncScheduledIncome = useCallback(
@@ -125,6 +147,7 @@ export function TransactionsProvider({ children }) {
     addTransaction,
     deleteTransaction,
     updateTransaction,
+    saveFixedPayment,
     syncScheduledIncome,
     removeScheduledIncome,
     getIncome,

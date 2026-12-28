@@ -412,7 +412,6 @@ export function generateInsights(transactions, budgets) {
   // ===== BUDGET-RELATED INSIGHTS =====
   if (budgets && budgets.length > 0) {
     const today = new Date();
-    const currentWeekKey = getWeekKey(today);
     const currentMonthKey = getMonthKey(today);
     
     // Get last 3 months for trend analysis

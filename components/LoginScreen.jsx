@@ -6,6 +6,7 @@ import {
   Image,
   KeyboardAvoidingView,
   Platform,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -60,65 +61,69 @@ export default function LoginScreen() {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <View style={styles.card}>
-        <Image
-          source={require('@/assets/images/icon.png')}
-          style={styles.logo}
-          resizeMode="contain"
-        />
-        <Text style={styles.title}>Personal Budget</Text>
-        <Text style={styles.subtitle}>
-          Sign in to sync your data across phone and laptop.
-        </Text>
-
-        <TextInput
-          style={styles.input}
-          value={email}
-          onChangeText={setEmail}
-          placeholder="Email"
-          placeholderTextColor={COLORS.gray}
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="email-address"
-          textContentType="emailAddress"
-        />
-
-        <TextInput
-          style={styles.input}
-          value={password}
-          onChangeText={setPassword}
-          placeholder="Password"
-          placeholderTextColor={COLORS.gray}
-          secureTextEntry
-          textContentType={isSignUp ? 'newPassword' : 'password'}
-        />
-
-        {error ? <Text style={styles.error}>{error}</Text> : null}
-
-        <TouchableOpacity
-          style={[styles.button, isSubmitting && styles.buttonDisabled]}
-          onPress={handleSubmit}
-          disabled={isSubmitting}
-        >
-          {isSubmitting ? (
-            <ActivityIndicator color={COLORS.white} />
-          ) : (
-            <Text style={styles.buttonText}>{isSignUp ? 'Create account' : 'Sign in'}</Text>
-          )}
-        </TouchableOpacity>
-
-        <TouchableOpacity
-          style={styles.switchModeButton}
-          onPress={() => {
-            setIsSignUp((current) => !current);
-            setError('');
-          }}
-        >
-          <Text style={styles.switchModeText}>
-            {isSignUp ? 'Already have an account? Sign in' : 'First time here? Create account'}
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.loginContent}>
+        <View style={styles.card}>
+          <Image
+            source={require('@/assets/images/icon.png')}
+            style={styles.logo}
+            resizeMode="contain"
+          />
+          <Text style={styles.title}>Personal Budget</Text>
+          <Text style={styles.subtitle}>
+            {isSignUp ? "Create an account to start tracking your budget." : "Sign in to access your budget."}
           </Text>
-        </TouchableOpacity>
-      </View>
+
+          <TextInput
+            style={styles.input}
+            value={email}
+            onChangeText={setEmail}
+            accessibilityLabel="Email"
+            placeholder="Email"
+            placeholderTextColor={COLORS.gray}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="email-address"
+            textContentType="emailAddress"
+          />
+
+          <TextInput
+            style={styles.input}
+            value={password}
+            onChangeText={setPassword}
+            accessibilityLabel="Password"
+            placeholder="Password"
+            placeholderTextColor={COLORS.gray}
+            secureTextEntry
+            textContentType={isSignUp ? 'newPassword' : 'password'}
+          />
+
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+
+          <TouchableOpacity
+            style={[styles.button, isSubmitting && styles.buttonDisabled]}
+            onPress={handleSubmit}
+            disabled={isSubmitting}
+          >
+            {isSubmitting ? (
+              <ActivityIndicator color={COLORS.white} />
+            ) : (
+              <Text style={styles.buttonText}>{isSignUp ? 'Create account' : 'Sign in'}</Text>
+            )}
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.switchModeButton}
+            onPress={() => {
+              setIsSignUp((current) => !current);
+              setError('');
+            }}
+          >
+            <Text style={styles.switchModeText}>
+              {isSignUp ? 'Already have an account? Sign in' : 'First time here? Create account'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </ScrollView>
     </KeyboardAvoidingView>
   );
 }
@@ -128,11 +133,20 @@ const styles = StyleSheet.create({
     flex: 1,
     justifyContent: 'center',
     backgroundColor: COLORS.pageBackground,
+  },
+  loginContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
     padding: 24,
   },
   card: {
     backgroundColor: COLORS.tileBackground,
-    borderRadius: 16,
+    width: '100%',
+    maxWidth: 420,
+    alignSelf: 'center',
+    borderWidth: 1,
+    borderColor: COLORS.lightGray,
+    borderRadius: 20,
     padding: 24,
     shadowColor: COLORS.black,
     shadowOffset: { width: 0, height: 4 },
@@ -141,8 +155,8 @@ const styles = StyleSheet.create({
     elevation: 4,
   },
   logo: {
-    width: 72,
-    height: 72,
+    width: 56,
+    height: 56,
     alignSelf: 'center',
     marginBottom: 16,
   },

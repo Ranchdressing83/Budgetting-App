@@ -1,11 +1,11 @@
+import ScreenHeader from '@/components/ScreenHeader';
 import { useAuth } from '@/components/AuthContext';
 import { useBudget } from '@/components/BudgetContext';
 import DashboardContent from '@/components/DashboardContent';
 import { useTransactions } from '@/components/TransactionsContext';
-import { COLORS } from '@/constants/colors';
-import { useRouter } from 'expo-router';
+import { COLORS, SCREEN_CONTENT } from '@/constants/colors';
 import React, { useMemo } from 'react';
-import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { calculateSocialSpending, generateInsights } from '@/utils/insightsUtils';
 import { formatCurrency } from '@/utils/scorecardUtils';
 
@@ -68,7 +68,6 @@ function SocialSpendingSection({ social }) {
 }
 
 export default function HomeScreen() {
-  const router = useRouter();
   const { logOut } = useAuth();
   const { transactions } = useTransactions();
   const { budgets } = useBudget();
@@ -85,22 +84,13 @@ export default function HomeScreen() {
 
   return (
     <View style={styles.container}>
-      <View style={styles.header}>
-        <View style={styles.titleRow}>
-          <TouchableOpacity onPress={() => router.push('/(tabs)/home')} activeOpacity={0.7}>
-            <Image source={require('@/assets/images/logo.png')} style={styles.headerLogo} />
-          </TouchableOpacity>
-          <View style={styles.titleContent}>
-            <Text style={styles.title}>Home</Text>
-            <Text style={styles.subtitle}>Smart analysis of your spending patterns</Text>
-          </View>
-          <TouchableOpacity onPress={logOut} style={styles.signOutButton}>
-            <Text style={styles.signOutText}>Sign out</Text>
-          </TouchableOpacity>
-        </View>
-      </View>
+      <ScreenHeader title="Home" home action={
+        <TouchableOpacity accessibilityRole="button" onPress={logOut} style={styles.signOutButton}>
+          <Text style={styles.signOutText}>Sign out</Text>
+        </TouchableOpacity>
+      } />
 
-      <ScrollView style={styles.content}>
+      <ScrollView style={styles.content} contentContainerStyle={SCREEN_CONTENT}>
         <View style={styles.dashboardSection}>
           <DashboardContent />
         </View>
@@ -134,21 +124,6 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.pageBackground,
   },
-  header: {
-    backgroundColor: COLORS.tileBackground,
-    padding: 20,
-    paddingTop: 60,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.lightGray,
-  },
-  titleRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  titleContent: {
-    flex: 1,
-  },
   signOutButton: {
     paddingHorizontal: 10,
     paddingVertical: 6,
@@ -158,24 +133,8 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
   },
-  headerLogo: {
-    width: 36,
-    height: 36,
-    borderRadius: 8,
-  },
-  title: {
-    fontSize: 28,
-    fontWeight: 'bold',
-    color: COLORS.primaryDark,
-    marginBottom: 4,
-  },
-  subtitle: {
-    fontSize: 14,
-    color: COLORS.gray,
-  },
   content: {
     flex: 1,
-    padding: 20,
   },
   dashboardSection: {
     marginBottom: 24,
