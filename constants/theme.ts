@@ -7,12 +7,12 @@ import { Platform } from 'react-native';
 
 import { COLORS } from './colors';
 
-const tintColorLight = '#9D5CE9';
-const tintColorDark = '#76E05B';
+const tintColorLight = COLORS.primary;
+const tintColorDark = COLORS.mint;
 
 export const Colors = {
   light: {
-    text: '#1A0B3C',
+    text: COLORS.black,
     background: COLORS.pageBackground,
     tint: tintColorLight,
     icon: '#687076',

@@ -1,3 +1,4 @@
+import { Text } from '@/components/AppText';
 import ScreenHeader from '@/components/ScreenHeader';
 import { useBudget } from '@/components/BudgetContext';
 import { useTransactions } from '@/components/TransactionsContext';
@@ -8,6 +9,7 @@ import {
   GROUP_COLORS,
 } from '@/constants/categories';
 import { COLORS, SCREEN_CONTENT } from '@/constants/colors';
+import { FONTS } from '@/constants/fonts';
 import {
   BUDGET_PERIOD_BIWEEKLY,
   calculateBudgetSpending,
@@ -26,9 +28,10 @@ import {
   getNextMonthKey,
   getPreviousMonthKey,
 } from '@/utils/insightsUtils';
+import { formatMoney } from '@/utils/moneyUtils';
 import { formatCurrency } from '@/utils/scorecardUtils';
 import React, { useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { PieChart } from 'react-native-gifted-charts';
 
 // Helper function to group transactions by bi-weekly pay period (1st–15th & 16th–end)
@@ -209,7 +212,7 @@ function preparePieChartData(sliceData, colorMap = CATEGORY_COLORS) {
       value: parseFloat(amount.toFixed(2)),
       color: color, // Must be hex color string like '#FF4444'
       label,
-      text: `$${amount.toFixed(2)}`,
+      text: formatMoney(amount),
     };
   });
   
@@ -251,7 +254,7 @@ function prepareBudgetChartData(transactions, budgets, period, periodKey) {
     } else if (percentage >= 90) {
       finalColor = COLORS.warning; // orange
     } else if (percentage >= 75) {
-      finalColor = '#FFC107'; // yellow
+      finalColor = COLORS.caution; // yellow
     }
     
     chartData.push({
@@ -287,7 +290,7 @@ function HorizontalBudgetBars({ data, maxBudget }) {
                 fontSize: 10, 
                 color: item.percentage >= 100 ? COLORS.error
                   : item.percentage >= 90 ? COLORS.warning
-                  : item.percentage >= 75 ? '#FFC107' 
+                  : item.percentage >= 75 ? COLORS.caution 
                   : COLORS.forestGreen, 
                 fontWeight: '600',
                 marginLeft: 6
@@ -317,7 +320,7 @@ function HorizontalBudgetBars({ data, maxBudget }) {
 }
 
 function PeriodSummaryRollup({ summary }) {
-  const remainingColor = summary.remainingCash >= 0 ? COLORS.accent : COLORS.error;
+  const remainingColor = summary.remainingCash >= 0 ? COLORS.income : COLORS.error;
 
   return (
     <View style={rollupStyles.container}>
@@ -381,7 +384,7 @@ function WealthBuildingView({ transactions, period, periodKey }) {
       ))}
       <View style={[rollupStyles.row, rollupStyles.totalRow]}>
         <Text style={rollupStyles.totalLabel}>Total Wealth Building</Text>
-        <Text style={[rollupStyles.totalValue, { color: COLORS.accent }]}>
+        <Text style={[rollupStyles.totalValue, { color: COLORS.income }]}>
           {formatCurrency(total)}
         </Text>
       </View>
@@ -516,10 +519,11 @@ export default function GraphsScreen() {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={SCREEN_CONTENT}>
-      <ScreenHeader title="Spending Analysis">
+    <View style={styles.container}>
+      <ScreenHeader title="Insights">
         {renderChartGroupingToggle()}
       </ScreenHeader>
+      <ScrollView style={styles.scroll} contentContainerStyle={SCREEN_CONTENT}>
 
       {/* Bi-Weekly Summary */}
       <View style={styles.section}>
@@ -572,20 +576,20 @@ export default function GraphsScreen() {
                               <PieChart
                                 data={pieData}
                                 radius={90}
-                                textColor="#333"
+                                textColor={COLORS.black}
                                 textSize={12}
                                 showText={false}
                                 focusOnPress={true}
                                 showValuesAsLabels={false}
                                 labelsPosition="outward"
-                                innerRadius={0}
-                                innerCircleColor="#fff"
-                                donut={false}
+                                innerRadius={58}
+                                innerCircleColor={COLORS.white}
+                                donut
                                 centerLabelComponent={() => (
                                   <View style={styles.centerLabel}>
                                     <Text style={styles.centerLabelText}>Total</Text>
                                     <Text style={styles.centerLabelAmount}>
-                                      ${data.expenses.toFixed(2)}
+                                      {formatMoney(data.expenses)}
                                     </Text>
                                   </View>
                                 )}
@@ -601,7 +605,7 @@ export default function GraphsScreen() {
                                   const isSelected =
                                     selectedCategory === cat &&
                                     selectedPeriod === `biweekly-${periodKey}`;
-                                  const categoryColor = sliceColorMap[cat] || '#C9CBCF';
+                                  const categoryColor = sliceColorMap[cat] || COLORS.gray;
                                   const hexToRgba = (hex, opacity) => {
                                     const r = parseInt(hex.slice(1, 3), 16);
                                     const g = parseInt(hex.slice(3, 5), 16);
@@ -632,13 +636,13 @@ export default function GraphsScreen() {
                                         <View
                                           style={[
                                             styles.categoryColorDot,
-                                            { backgroundColor: sliceColorMap[cat] || '#C9CBCF' },
+                                            { backgroundColor: sliceColorMap[cat] || COLORS.gray },
                                           ]}
                                         />
                                         <Text style={styles.categoryItemName}>{cat}</Text>
                                       </View>
                                       <Text style={styles.categoryItemAmount}>
-                                        ${amount.toFixed(2)}
+                                        {formatMoney(amount)}
                                       </Text>
                                     </TouchableOpacity>
                                   );
@@ -652,7 +656,7 @@ export default function GraphsScreen() {
                                   {selectedCategory} - {formatBiweeklyPeriodLabel(periodKey)}
                                 </Text>
                                 <Text style={styles.categoryDetailsAmount}>
-                                  ${biweeklySliceData[selectedCategory].toFixed(2)}
+                                  {formatMoney(biweeklySliceData[selectedCategory])}
                                 </Text>
                                 <Text style={styles.categoryDetailsPercent}>
                                   {(
@@ -733,20 +737,20 @@ export default function GraphsScreen() {
                           <PieChart
                             data={pieData}
                             radius={90}
-                            textColor="#333"
+                            textColor={COLORS.black}
                             textSize={12}
                             showText={false}
                             focusOnPress={true}
                             showValuesAsLabels={false}
                             labelsPosition="outward"
-                            innerRadius={0}
-                            innerCircleColor="#fff"
-                            donut={false}
+                            innerRadius={58}
+                            innerCircleColor={COLORS.white}
+                            donut
                             centerLabelComponent={() => (
                               <View style={styles.centerLabel}>
                                 <Text style={styles.centerLabelText}>Total</Text>
                                 <Text style={styles.centerLabelAmount}>
-                                  ${data.expenses.toFixed(2)}
+                                  {formatMoney(data.expenses)}
                                 </Text>
                               </View>
                             )}
@@ -760,7 +764,7 @@ export default function GraphsScreen() {
                             .sort((a, b) => b[1] - a[1])
                             .map(([cat, amount]) => {
                               const isSelected = selectedCategory === cat && selectedPeriod === `month-${month}`;
-                              const categoryColor = sliceColorMap[cat] || '#C9CBCF';
+                              const categoryColor = sliceColorMap[cat] || COLORS.gray;
                               // Convert hex to rgba for opacity
                               const hexToRgba = (hex, opacity) => {
                                 const r = parseInt(hex.slice(1, 3), 16);
@@ -792,12 +796,12 @@ export default function GraphsScreen() {
                                     <View
                                       style={[
                                         styles.categoryColorDot,
-                                        { backgroundColor: sliceColorMap[cat] || '#C9CBCF' },
+                                        { backgroundColor: sliceColorMap[cat] || COLORS.gray },
                                       ]}
                                     />
                                     <Text style={styles.categoryItemName}>{cat}</Text>
                                   </View>
-                                  <Text style={styles.categoryItemAmount}>${amount.toFixed(2)}</Text>
+                                  <Text style={styles.categoryItemAmount}>{formatMoney(amount)}</Text>
                                 </TouchableOpacity>
                               );
                             })}
@@ -810,7 +814,7 @@ export default function GraphsScreen() {
                               {selectedCategory} - {formatMonth(month)}
                             </Text>
                             <Text style={styles.categoryDetailsAmount}>
-                              ${monthlySliceData[selectedCategory].toFixed(2)}
+                              {formatMoney(monthlySliceData[selectedCategory])}
                             </Text>
                             <Text style={styles.categoryDetailsPercent}>
                               {((monthlySliceData[selectedCategory] / data.expenses) * 100).toFixed(1)}% of total expenses
@@ -880,20 +884,20 @@ export default function GraphsScreen() {
                           <PieChart
                             data={pieData}
                             radius={90}
-                            textColor="#333"
+                            textColor={COLORS.black}
                             textSize={12}
                             showText={false}
                             focusOnPress={true}
                             showValuesAsLabels={false}
                             labelsPosition="outward"
-                            innerRadius={0}
-                            innerCircleColor="#fff"
-                            donut={false}
+                            innerRadius={58}
+                            innerCircleColor={COLORS.white}
+                            donut
                             centerLabelComponent={() => (
                               <View style={styles.centerLabel}>
                                 <Text style={styles.centerLabelText}>Total</Text>
                                 <Text style={styles.centerLabelAmount}>
-                                  ${data.expenses.toFixed(2)}
+                                  {formatMoney(data.expenses)}
                                 </Text>
                               </View>
                             )}
@@ -907,7 +911,7 @@ export default function GraphsScreen() {
                             .sort((a, b) => b[1] - a[1])
                             .map(([cat, amount]) => {
                               const isSelected = selectedCategory === cat && selectedPeriod === `year-${year}`;
-                              const categoryColor = sliceColorMap[cat] || '#C9CBCF';
+                              const categoryColor = sliceColorMap[cat] || COLORS.gray;
                               // Convert hex to rgba for opacity
                               const hexToRgba = (hex, opacity) => {
                                 const r = parseInt(hex.slice(1, 3), 16);
@@ -939,12 +943,12 @@ export default function GraphsScreen() {
                                     <View
                                       style={[
                                         styles.categoryColorDot,
-                                        { backgroundColor: sliceColorMap[cat] || '#C9CBCF' },
+                                        { backgroundColor: sliceColorMap[cat] || COLORS.gray },
                                       ]}
                                     />
                                     <Text style={styles.categoryItemName}>{cat}</Text>
                                   </View>
-                                  <Text style={styles.categoryItemAmount}>${amount.toFixed(2)}</Text>
+                                  <Text style={styles.categoryItemAmount}>{formatMoney(amount)}</Text>
                                 </TouchableOpacity>
                               );
                             })}
@@ -957,7 +961,7 @@ export default function GraphsScreen() {
                               {selectedCategory} - {formatYear(year)}
                             </Text>
                             <Text style={styles.categoryDetailsAmount}>
-                              ${yearlySliceData[selectedCategory].toFixed(2)}
+                              {formatMoney(yearlySliceData[selectedCategory])}
                             </Text>
                             <Text style={styles.categoryDetailsPercent}>
                               {((yearlySliceData[selectedCategory] / data.expenses) * 100).toFixed(1)}% of total expenses
@@ -995,7 +999,8 @@ export default function GraphsScreen() {
           })
         )}
       </View>
-    </ScrollView>
+      </ScrollView>
+    </View>
   );
 }
 
@@ -1004,22 +1009,25 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.pageBackground,
   },
+  scroll: {
+    flex: 1,
+  },
   chartGroupingToggle: {
     flexDirection: 'row',
     marginTop: 16,
     backgroundColor: COLORS.lightGray,
-    borderRadius: 8,
+    borderRadius: 16,
     padding: 4,
   },
   groupingButton: {
     flex: 1,
     paddingVertical: 10,
-    borderRadius: 6,
+    borderRadius: 12,
     alignItems: 'center',
   },
   groupingButtonActive: {
     backgroundColor: COLORS.tileBackground,
-    borderRadius: 14,
+    borderRadius: 24,
   },
   groupingButtonText: {
     fontSize: 14,
@@ -1030,8 +1038,8 @@ const styles = StyleSheet.create({
     color: COLORS.primaryDark,
   },
   section: {
-    marginTop: 20,
-    paddingHorizontal: 20,
+    marginTop: 12,
+    marginBottom: 12,
   },
   sectionHeader: {
     flexDirection: 'row',
@@ -1041,8 +1049,8 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   sectionTitle: {
-    fontSize: 22,
-    fontWeight: 'bold',
+    fontFamily: FONTS.display,
+    fontSize: 19,
     color: COLORS.darkGray,
     flexShrink: 1,
   },
@@ -1052,7 +1060,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     marginBottom: 12,
     backgroundColor: COLORS.tileBackground,
-    borderRadius: 8,
+    borderRadius: 16,
     padding: 10,
     borderWidth: 1,
     borderColor: COLORS.lightGray,
@@ -1091,19 +1099,19 @@ const styles = StyleSheet.create({
   toggleButton: {
     paddingHorizontal: 16,
     paddingVertical: 8,
-    borderRadius: 8,
-    backgroundColor: COLORS.lightGray,
+    borderRadius: 16,
+    backgroundColor: COLORS.white,
     borderWidth: 1,
-    borderColor: COLORS.gray,
+    borderColor: COLORS.lightGray,
   },
   toggleButtonCompact: {
     paddingHorizontal: 8,
     paddingVertical: 5,
-    borderRadius: 6,
+    borderRadius: 12,
   },
   toggleButtonActive: {
-    backgroundColor: COLORS.seaBlue,
-    borderColor: COLORS.seaBlue,
+    backgroundColor: COLORS.accent,
+    borderColor: COLORS.accent,
   },
   toggleButtonText: {
     color: COLORS.gray,
@@ -1121,7 +1129,7 @@ const styles = StyleSheet.create({
     marginBottom: 16,
     alignItems: 'center',
     backgroundColor: COLORS.tileBackground,
-    borderRadius: 8,
+    borderRadius: 16,
     paddingVertical: 16,
     paddingHorizontal: 10,
   },
@@ -1134,7 +1142,7 @@ const styles = StyleSheet.create({
   summaryCard: {
     backgroundColor: COLORS.tileBackground,
     padding: 16,
-    borderRadius: 8,
+    borderRadius: 24,
     marginBottom: 12,
     borderWidth: 1,
     borderColor: COLORS.lightGray,
@@ -1180,7 +1188,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     backgroundColor: COLORS.tileBackground,
     padding: 16,
-    borderRadius: 8,
+    borderRadius: 16,
     marginBottom: 8,
     borderWidth: 1,
     borderColor: COLORS.lightGray,
@@ -1205,13 +1213,12 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginVertical: 16,
     backgroundColor: COLORS.tileBackground,
-    borderRadius: 8,
+    borderRadius: 16,
     paddingVertical: 10,
   },
   noExpensesText: {
     textAlign: 'center',
     color: COLORS.gray,
-    fontStyle: 'italic',
     marginVertical: 16,
     fontSize: 14,
   },
@@ -1225,7 +1232,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 12,
     marginBottom: 6,
-    borderRadius: 8,
+    borderRadius: 16,
     backgroundColor: COLORS.tileBackground,
     borderWidth: 1,
     borderColor: COLORS.lightGray,
@@ -1256,7 +1263,7 @@ const styles = StyleSheet.create({
   categoryColorDot: {
     width: 12,
     height: 12,
-    borderRadius: 6,
+    borderRadius: 12,
     marginRight: 8,
   },
   categoryItemName: {
@@ -1274,7 +1281,7 @@ const styles = StyleSheet.create({
     marginTop: 12,
     padding: 16,
     backgroundColor: COLORS.tileBackground,
-    borderRadius: 8,
+    borderRadius: 16,
     borderWidth: 2,
     borderColor: COLORS.purple,
   },
@@ -1293,7 +1300,6 @@ const styles = StyleSheet.create({
   categoryDetailsPercent: {
     fontSize: 14,
     color: COLORS.gray,
-    fontStyle: 'italic',
   },
 });
 
@@ -1303,6 +1309,12 @@ const rollupStyles = StyleSheet.create({
     paddingTop: 16,
     borderTopWidth: 1,
     borderTopColor: COLORS.lightGray,
+  },
+  title: {
+    fontSize: 16,
+    fontWeight: '700',
+    color: COLORS.black,
+    marginBottom: 12,
   },
   row: {
     flexDirection: 'row',

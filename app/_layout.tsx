@@ -1,4 +1,5 @@
 import { DefaultTheme, ThemeProvider } from '@react-navigation/native';
+import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import 'react-native-reanimated';
@@ -11,6 +12,7 @@ import LoginScreen from '@/components/LoginScreen';
 import { SubscriptionsProvider } from '@/components/SubscriptionsContext';
 import { TransactionsProvider } from '@/components/TransactionsContext';
 import { COLORS } from '@/constants/colors';
+import { FONT_ASSETS } from '@/constants/fonts';
 
 export const unstable_settings = {
   anchor: '(tabs)',
@@ -39,8 +41,10 @@ function AuthenticatedApp() {
 
 function RootLayoutNav() {
   const { user, isLoading } = useAuth();
+  const [fontsLoaded, fontError] = useFonts(FONT_ASSETS);
 
-  if (isLoading) {
+  // If the fonts fail to load, carry on with the system font
+  if (isLoading || (!fontsLoaded && !fontError)) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={COLORS.primary} />

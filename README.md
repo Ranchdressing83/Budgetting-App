@@ -10,7 +10,8 @@ Personal budgeting application built with React Native and Expo. Track expenses,
 - **Income schedules** for recurring paychecks
 - **Wealth tracking** via Savings and Investment expense categories
 - **Analytics & graphs** with pie charts and trend views
-- **Search** transactions by category or description
+- **Activity** feed grouped by day, and a **Categories** breakdown for each month
+- **Search** transactions by type, place, description, category or date
 - **Private cloud sync** across Expo mobile and Expo Web using Firebase Auth + Firestore
 
 ## Tech Stack
@@ -171,7 +172,7 @@ AsyncStorage is only used for Firebase Auth session persistence on mobile.
 ```
 budgeting-app/
 ├── app/
-│   ├── (tabs)/          # Main screens (home, transactions, graphs, search)
+│   ├── (tabs)/          # Main screens (home, activity, transactions, graphs, search, categories)
 │   └── _layout.tsx      # Auth gate + providers
 ├── components/
 │   ├── AuthContext.jsx

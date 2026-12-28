@@ -1,21 +1,30 @@
+import { Text } from '@/components/AppText';
+import CategoryIcon from '@/components/CategoryIcon';
 import { CATEGORIES, CATEGORY_COLORS } from '@/constants/categories';
+import { COLORS } from '@/constants/colors';
 import React from 'react';
-import {
-  Modal,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { Modal, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 
-function CategoryList({ selectedCategory, onSelect, onClose }) {
+// Pass allLabel to offer a "no category" choice, which selects null.
+function CategoryList({ selectedCategory, onSelect, onClose, allLabel }) {
   return (
     <ScrollView style={styles.dropdownScrollView}>
+      {allLabel && (
+        <TouchableOpacity
+          style={styles.dropdownItem}
+          onPress={() => {
+            onSelect(null);
+            onClose();
+          }}>
+          <Text style={[styles.dropdownItemText, !selectedCategory && { fontWeight: '600' }]}>
+            {allLabel}
+          </Text>
+          {!selectedCategory && <Text style={styles.checkmark}>✓</Text>}
+        </TouchableOpacity>
+      )}
       {CATEGORIES.map((cat) => {
         const isSelected = selectedCategory === cat;
-        const categoryColor = CATEGORY_COLORS[cat] || '#9E9E9E';
+        const categoryColor = CATEGORY_COLORS[cat] || COLORS.gray;
 
         return (
           <TouchableOpacity
@@ -33,7 +42,7 @@ function CategoryList({ selectedCategory, onSelect, onClose }) {
               onClose();
             }}>
             <View style={styles.dropdownItemLeft}>
-              <View style={[styles.categoryColorDot, { backgroundColor: categoryColor }]} />
+              <CategoryIcon category={cat} size={34} />
               <Text style={[styles.dropdownItemText, isSelected && { fontWeight: '600' }]}>
                 {cat}
               </Text>
@@ -46,7 +55,7 @@ function CategoryList({ selectedCategory, onSelect, onClose }) {
   );
 }
 
-export default function CategoryPicker({ visible, selectedCategory, onSelect, onClose }) {
+export default function CategoryPicker({ visible, selectedCategory, onSelect, onClose, allLabel }) {
   if (!visible) {
     return null;
   }
@@ -60,6 +69,7 @@ export default function CategoryPicker({ visible, selectedCategory, onSelect, on
             selectedCategory={selectedCategory}
             onSelect={onSelect}
             onClose={onClose}
+            allLabel={allLabel}
           />
         </View>
       </View>
@@ -74,6 +84,7 @@ export default function CategoryPicker({ visible, selectedCategory, onSelect, on
             selectedCategory={selectedCategory}
             onSelect={onSelect}
             onClose={onClose}
+            allLabel={allLabel}
           />
         </View>
       </TouchableOpacity>
@@ -115,8 +126,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   dropdownMenu: {
-    backgroundColor: '#fff',
-    borderRadius: 8,
+    backgroundColor: COLORS.white,
+    borderRadius: 24,
     width: '80%',
     maxWidth: 420,
     maxHeight: '70%',
@@ -137,26 +148,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 16,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: COLORS.lightGray,
   },
   dropdownItemLeft: {
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 12,
     flex: 1,
-  },
-  categoryColorDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    marginRight: 12,
   },
   dropdownItemText: {
     fontSize: 16,
-    color: '#333',
+    color: COLORS.black,
   },
   checkmark: {
     fontSize: 18,
-    color: '#9D5CE9',
+    color: COLORS.accent,
     fontWeight: 'bold',
   },
 });

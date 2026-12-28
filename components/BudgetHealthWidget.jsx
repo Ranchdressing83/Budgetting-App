@@ -1,7 +1,8 @@
+import { Text } from '@/components/AppText';
 import { COLORS } from '@/constants/colors';
 import { formatCurrency } from '@/utils/scorecardUtils';
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 export default function BudgetHealthWidget({ health, showProgressBar = true }) {
   if (!health || health.budgetAmount <= 0) return null;
@@ -13,7 +14,7 @@ export default function BudgetHealthWidget({ health, showProgressBar = true }) {
       : health.percentage >= 90
         ? COLORS.warning
         : health.percentage >= 75
-          ? '#FFC107'
+          ? COLORS.caution
           : COLORS.forestGreen;
 
   return (
@@ -48,11 +49,10 @@ export default function BudgetHealthWidget({ health, showProgressBar = true }) {
 const styles = StyleSheet.create({
   card: {
     backgroundColor: COLORS.tileBackground,
-    marginHorizontal: 20,
     marginTop: 12,
-    marginBottom: 4,
+    marginBottom: 12,
     padding: 16,
-    borderRadius: 8,
+    borderRadius: 24,
     borderWidth: 1,
     borderColor: COLORS.lightGray,
   },

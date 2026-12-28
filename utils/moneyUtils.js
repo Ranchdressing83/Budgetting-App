@@ -8,5 +8,8 @@ export function toNumber(value, fallback = 0) {
 }
 
 export function formatMoney(value) {
-  return `$${toNumber(value).toFixed(2)}`;
+  return `$${toNumber(value).toLocaleString('en-US', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
 }

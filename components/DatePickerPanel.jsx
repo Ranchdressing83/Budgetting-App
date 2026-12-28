@@ -1,6 +1,8 @@
+import { Text } from '@/components/AppText';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { COLORS } from '@/constants/colors';
 import React from 'react';
-import { Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Platform, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 function toDateInputValue(date) {
   const value = date instanceof Date ? date : new Date(date);
@@ -91,8 +93,8 @@ const webInputStyle = {
   outline: 'none',
   boxSizing: 'border-box',
   fontFamily: 'inherit',
-  backgroundColor: '#fff',
-  color: '#333',
+  backgroundColor: COLORS.white,
+  color: COLORS.black,
 };
 
 const styles = StyleSheet.create({
@@ -102,10 +104,10 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   wrapper: {
-    backgroundColor: '#fff',
-    borderRadius: 8,
+    backgroundColor: COLORS.white,
+    borderRadius: 16,
     borderWidth: 1,
-    borderColor: '#e0e0e0',
+    borderColor: COLORS.lightGray,
     overflow: 'hidden',
     width: '100%',
   },
@@ -114,23 +116,23 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     padding: 12,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: COLORS.offWhite,
     borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
+    borderBottomColor: COLORS.lightGray,
   },
   headerText: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#333',
+    color: COLORS.black,
   },
   doneButton: {
     paddingHorizontal: 16,
     paddingVertical: 6,
-    backgroundColor: '#9D5CE9',
-    borderRadius: 6,
+    backgroundColor: COLORS.accent,
+    borderRadius: 12,
   },
   doneText: {
-    color: '#fff',
+    color: COLORS.white,
     fontSize: 14,
     fontWeight: '600',
   },

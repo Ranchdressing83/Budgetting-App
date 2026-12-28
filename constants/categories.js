@@ -89,10 +89,10 @@ export const CATEGORY_GROUPS = [
 ];
 
 export const GROUP_COLORS = {
-  Lifestyle: '#fc0808',
-  Essentials: '#8B9BA8',
-  Wealth: '#1B4332',
-  Other: '#8B9BA8',
+  Lifestyle: '#EF9278',
+  Essentials: '#7C5BA8',
+  Wealth: '#245D45',
+  Other: '#A0AAA3',
 };
 
 export function getCategoryGroup(category) {
@@ -126,27 +126,26 @@ export function isWealthBuildingCategory(category) {
   return WEALTH_BUILDING_CATEGORIES.includes(category);
 }
 
-// Category colors - shared across the app
-// Using forest green, sea blue, and purple accents with complementary colors
+// Category colors - shared by icons, progress bars and charts
 export const CATEGORY_COLORS = {
-  'Eating Out': '#fc0808',             // Red (graph group rollup)
-  'Eating Out(Solo)': '#fc0808',       // Red
-  'Eating Out(Social)': '#1B3A6B',   // Dark blue
-  'Groceries': '#2D5016',        // Forest green
-  'Alcohol': '#4A90A4',          // Sea blue
-  'Uber': '#FFC107',             // Yellow
-  'Transit': '#90EE90',          // Light green
-  'Gambling': '#FF9800',         // Orange
-  'Car': '#5B9BD5',              // Light sea blue
-  'Home Essentials': '#eb34d8',  // Pink
-  'Laundry': '#6B8F71',          // Muted green
-  'Clothing': '#0ee6d4',         // Teal
-  'Events': '#c934eb',           // Purple
-  'Travel': '#0839fc',           // Ocean Blue
-  'Rent': '#4A5568',             // Dark gray
-  'Utilities': '#4A5568',        // Dark gray (same as Rent)
-  'Savings': '#FFFFFF',          // White
-  'Investments - Brokerage': '#1B4332',   // Deep green
-  'Investments - Company Stock': '#40916C', // Medium green
-  'Misc.': '#8B9BA8',            // Gray
+  'Eating Out': '#D86F4F',
+  'Eating Out(Solo)': '#D86F4F',
+  'Eating Out(Social)': '#B84A62',
+  'Groceries': '#789B36',
+  'Alcohol': '#4B8490',
+  'Uber': '#4A5560',
+  'Transit': '#5FA3AD',
+  'Gambling': '#D98A3D',
+  'Car': '#6376B5',
+  'Home Essentials': '#C86B9A',
+  'Laundry': '#7F9A8A',
+  'Clothing': '#3A9C92',
+  'Events': '#7C5BA8',
+  'Travel': '#4E6FD0',
+  'Rent': '#7A5C48',
+  'Utilities': '#B99424',
+  'Savings': '#347656',
+  'Investments - Brokerage': '#245D45',
+  'Investments - Company Stock': '#5FA37F',
+  'Misc.': '#8B9BA8',
 };

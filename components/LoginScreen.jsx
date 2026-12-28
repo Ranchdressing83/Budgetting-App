@@ -1,18 +1,9 @@
+import { Text, TextInput } from '@/components/AppText';
 import { useAuth } from '@/components/AuthContext';
 import { COLORS } from '@/constants/colors';
+import { FONTS } from '@/constants/fonts';
 import React, { useState } from 'react';
-import {
-  ActivityIndicator,
-  Image,
-  KeyboardAvoidingView,
-  Platform,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 export default function LoginScreen() {
   const { signIn, signUp, configError } = useAuth();
@@ -161,8 +152,8 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   title: {
-    fontSize: 24,
-    fontWeight: '700',
+    fontFamily: FONTS.display,
+    fontSize: 25,
     color: COLORS.black,
     textAlign: 'center',
     marginBottom: 8,
@@ -177,7 +168,7 @@ const styles = StyleSheet.create({
   input: {
     borderWidth: 1,
     borderColor: COLORS.lightGray,
-    borderRadius: 10,
+    borderRadius: 12,
     paddingHorizontal: 14,
     paddingVertical: 12,
     fontSize: 16,
@@ -187,7 +178,7 @@ const styles = StyleSheet.create({
   },
   button: {
     backgroundColor: COLORS.primary,
-    borderRadius: 10,
+    borderRadius: 12,
     paddingVertical: 14,
     alignItems: 'center',
     marginTop: 8,

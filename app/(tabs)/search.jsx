@@ -1,21 +1,20 @@
-import ScreenHeader from '@/components/ScreenHeader';
-import { useTransactions } from '@/components/TransactionsContext';
+import { Text, TextInput } from '@/components/AppText';
+import CategoryIcon from '@/components/CategoryIcon';
+import CategoryPicker from '@/components/CategoryPicker';
 import DatePickerPanel from '@/components/DatePickerPanel';
-import { CATEGORIES, CATEGORY_COLORS } from '@/constants/categories';
+import FilterChips from '@/components/FilterChips';
+import ScreenHeader from '@/components/ScreenHeader';
+import { TransactionDayGroups } from '@/components/TransactionList';
+import { useTransactions } from '@/components/TransactionsContext';
 import { COLORS, SCREEN_CONTENT } from '@/constants/colors';
-import { showAlert } from '@/utils/showAlert';
-import { formatMoney, toNumber } from '@/utils/moneyUtils';
+import { FONTS } from '@/constants/fonts';
 import { confirmDelete } from '@/utils/confirmAlert';
-import React, { useState, useMemo } from 'react';
-import {
-  Modal,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TouchableOpacity,
-  View,
-} from 'react-native';
+import { formatMoney, toNumber } from '@/utils/moneyUtils';
+import { matchesTransactionFilter, TRANSACTION_FILTERS } from '@/utils/overviewUtils';
+import { showAlert } from '@/utils/showAlert';
+import Feather from '@expo/vector-icons/Feather';
+import React, { useMemo, useState } from 'react';
+import { Modal, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
 
 function getDefaultDates() {
   const to = new Date();
@@ -28,11 +27,39 @@ function formatDate(value) {
   return new Date(value).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
+function sumByType(transactions, type) {
+  return transactions
+    .filter((t) => t.type === type)
+    .reduce((sum, t) => sum + toNumber(t.amount), 0);
+}
+
+function FilterField({ label, value, icon, onPress }) {
+  return (
+    <TouchableOpacity
+      accessibilityRole="button"
+      accessibilityLabel={`${label}: ${value}`}
+      style={styles.filterField}
+      onPress={onPress}>
+      <Text style={styles.filterLabel}>{label}</Text>
+      <View style={styles.filterValueRow}>
+        <Text style={styles.filterValue} numberOfLines={1}>{value}</Text>
+        <Feather name={icon} size={15} color={COLORS.accent} />
+      </View>
+    </TouchableOpacity>
+  );
+}
+
 export default function SearchScreen() {
   const { transactions, updateTransaction, deleteTransaction } = useTransactions();
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [query, setQuery] = useState('');
   const [searchCategory, setSearchCategory] = useState(null);
-  const [searchPlace, setSearchPlace] = useState('');
-  const [searchDescription, setSearchDescription] = useState('');
+  const [showCategoryPicker, setShowCategoryPicker] = useState(false);
+
+  const [defaultDates, setDefaultDates] = useState(getDefaultDates);
+  const [fromDate, setFromDate] = useState(defaultDates.from);
+  const [toDate, setToDate] = useState(defaultDates.to);
+  const [openDatePicker, setOpenDatePicker] = useState(null); // 'from', 'to' or null
 
   const [editingId, setEditingId] = useState(null);
   const [editAmount, setEditAmount] = useState('');
@@ -40,56 +67,32 @@ export default function SearchScreen() {
   const [editPlace, setEditPlace] = useState('');
   const [editDate, setEditDate] = useState(null);
   const [editDescription, setEditDescription] = useState('');
-  const [showEditCategoryDropdown, setShowEditCategoryDropdown] = useState(false);
+  const [showEditCategoryPicker, setShowEditCategoryPicker] = useState(false);
   const [showEditDatePicker, setShowEditDatePicker] = useState(false);
-  
-  const [defaultDates, setDefaultDates] = useState(getDefaultDates);
-  const [fromDate, setFromDate] = useState(defaultDates.from);
-  const [toDate, setToDate] = useState(defaultDates.to);
-  const [showFromPicker, setShowFromPicker] = useState(false);
-  const [showToPicker, setShowToPicker] = useState(false);
-  const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
 
-  // Filter transactions based on search criteria
-  const filteredTransactions = useMemo(() => {
-    let filtered = transactions.filter((t) => t.type === 'expense');
-
-    // Filter by category
-    if (searchCategory) {
-      filtered = filtered.filter((t) => t.category === searchCategory);
-    }
-
-    // Filter by place (case-insensitive partial match)
-    if (searchPlace.trim()) {
-      const placeLower = searchPlace.toLowerCase().trim();
-      filtered = filtered.filter((t) => t.place && t.place.toLowerCase().includes(placeLower));
-    }
-
-    // Filter by description (case-insensitive partial match)
-    if (searchDescription.trim()) {
-      const descriptionLower = searchDescription.toLowerCase().trim();
-      filtered = filtered.filter((t) => t.description && t.description.toLowerCase().includes(descriptionLower));
-    }
-
-    // Filter by date range
+  const results = useMemo(() => {
     const from = new Date(fromDate);
-    from.setHours(0, 0, 0, 0); // Start of day
+    from.setHours(0, 0, 0, 0);
     const to = new Date(toDate);
-    to.setHours(23, 59, 59, 999); // End of day
-    
-    filtered = filtered.filter((t) => {
-      const transactionDate = new Date(t.date);
-      return transactionDate >= from && transactionDate <= to;
-    });
+    to.setHours(23, 59, 59, 999);
+    const words = query.toLowerCase().split(/\s+/).filter(Boolean);
 
-    // Sort by date (newest first)
-    return filtered.sort((a, b) => new Date(b.date) - new Date(a.date));
-  }, [transactions, searchCategory, searchPlace, searchDescription, fromDate, toDate]);
+    return transactions
+      .filter((t) => {
+        const date = new Date(t.date);
+        if (date < from || date > to) return false;
+        if (!matchesTransactionFilter(t, typeFilter)) return false;
+        if (searchCategory && t.category !== searchCategory) return false;
+        const text = [t.place, t.description, t.category].filter(Boolean).join(' ').toLowerCase();
+        return words.every((word) => text.includes(word));
+      })
+      .sort((a, b) => new Date(b.date) - new Date(a.date));
+  }, [transactions, typeFilter, query, searchCategory, fromDate, toDate]);
 
-  const totalAmount = filteredTransactions.reduce((sum, t) => sum + toNumber(t.amount), 0);
-  const transactionCount = filteredTransactions.length;
+  const moneyOut = sumByType(results, 'expense');
+  const moneyIn = sumByType(results, 'income');
 
-  const hasFilters = searchCategory || searchPlace.trim() || searchDescription.trim()
+  const hasFilters = typeFilter !== 'all' || searchCategory || query.trim()
     || fromDate.toDateString() !== defaultDates.from.toDateString()
     || toDate.toDateString() !== defaultDates.to.toDateString();
 
@@ -98,9 +101,10 @@ export default function SearchScreen() {
     setDefaultDates(dates);
     setFromDate(dates.from);
     setToDate(dates.to);
+    setTypeFilter('all');
     setSearchCategory(null);
-    setSearchPlace('');
-    setSearchDescription('');
+    setQuery('');
+    setOpenDatePicker(null);
   };
 
   const handleEdit = (transaction) => {
@@ -119,7 +123,7 @@ export default function SearchScreen() {
     setEditPlace('');
     setEditDate(null);
     setEditDescription('');
-    setShowEditCategoryDropdown(false);
+    setShowEditCategoryPicker(false);
     setShowEditDatePicker(false);
   };
 
@@ -130,240 +134,124 @@ export default function SearchScreen() {
       return;
     }
 
-    const expenseDate = editDate || new Date();
     updateTransaction(editingId, {
       amount: numAmount,
       category: editCategory,
       place: editPlace.trim() || undefined,
       description: editDescription.trim() || undefined,
-      date: expenseDate.toISOString(),
+      date: (editDate || new Date()).toISOString(),
     });
-
     handleCancelEdit();
   };
 
-  const handleDelete = (id) => {
-    confirmDelete('Delete Expense', 'Are you sure?', () => {
-      deleteTransaction(id);
-      if (editingId === id) handleCancelEdit();
-    });
+  const handleDelete = ({ id, type }) => {
+    confirmDelete(type === 'income' ? 'Delete Income' : 'Delete Expense', 'Are you sure?', () =>
+      deleteTransaction(id)
+    );
   };
 
   return (
     <View style={styles.container}>
-      <ScreenHeader title="Search Expenses" />
+      <ScreenHeader title="All transactions" />
 
-      <ScrollView style={styles.content} contentContainerStyle={SCREEN_CONTENT}>
-        {/* Date Range Selector */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Date Range</Text>
-          <View style={styles.dateRangeContainer}>
-            <View style={styles.datePickerRow}>
-              <Text style={styles.dateLabel}>From:</Text>
-              <TouchableOpacity
-                style={styles.dateButton}
-                onPress={() => setShowFromPicker(true)}>
-                <Text style={styles.dateButtonText}>{formatDate(fromDate)}</Text>
-              </TouchableOpacity>
-            </View>
-            <DatePickerPanel
-              visible={showFromPicker}
-              value={fromDate}
-              onChange={setFromDate}
-              onClose={() => setShowFromPicker(false)}
-              title="Select From Date"
-              maximumDate={toDate}
-            />
-            <View style={styles.datePickerRow}>
-              <Text style={styles.dateLabel}>To:</Text>
-              <TouchableOpacity
-                style={styles.dateButton}
-                onPress={() => setShowToPicker(true)}>
-                <Text style={styles.dateButtonText}>{formatDate(toDate)}</Text>
-              </TouchableOpacity>
-            </View>
-            <DatePickerPanel
-              visible={showToPicker}
-              value={toDate}
-              onChange={setToDate}
-              onClose={() => setShowToPicker(false)}
-              title="Select To Date"
-              minimumDate={fromDate}
-              maximumDate={new Date()}
-            />
-          </View>
-        </View>
+      <ScrollView
+        style={styles.content}
+        contentContainerStyle={SCREEN_CONTENT}
+        keyboardShouldPersistTaps="handled">
+        <FilterChips options={TRANSACTION_FILTERS} value={typeFilter} onChange={setTypeFilter} />
 
-        {/* Category Filter */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Category</Text>
-          <TouchableOpacity
-            style={styles.dropdownButton}
-            onPress={() => setShowCategoryDropdown(true)}>
-            <Text style={[styles.dropdownButtonText, { color: searchCategory ? '#333' : '#999' }]}>
-              {searchCategory || 'All Categories'}
-            </Text>
-            {searchCategory && (
-              <View
-                style={[
-                  styles.categoryColorIndicator,
-                  { backgroundColor: CATEGORY_COLORS[searchCategory] || '#9E9E9E' },
-                ]}
-              />
-            )}
-          </TouchableOpacity>
-
-          <Modal
-            visible={showCategoryDropdown}
-            transparent={true}
-            animationType="fade"
-            onRequestClose={() => setShowCategoryDropdown(false)}>
+        <View style={styles.searchBar}>
+          <Feather name="search" size={18} color={COLORS.gray} />
+          <TextInput
+            style={styles.searchInput}
+            value={query}
+            onChangeText={setQuery}
+            accessibilityLabel="Search transactions"
+            placeholder="Search place, description or category"
+            placeholderTextColor={COLORS.gray}
+            autoCapitalize="none"
+          />
+          {query ? (
             <TouchableOpacity
-              style={styles.modalOverlay}
-              activeOpacity={1}
-              onPress={() => setShowCategoryDropdown(false)}>
-              <View style={styles.dropdownMenu} onStartShouldSetResponder={() => true}>
-                <ScrollView style={styles.dropdownScrollView}>
-                  <TouchableOpacity
-                    style={[
-                      styles.dropdownItem,
-                      !searchCategory && {
-                        backgroundColor: '#9D5CE920',
-                        borderLeftWidth: 4,
-                        borderLeftColor: COLORS.primary,
-                      },
-                    ]}
-                    onPress={() => {
-                      setSearchCategory(null);
-                      setShowCategoryDropdown(false);
-                    }}>
-                    <View style={styles.dropdownItemLeft}>
-                      <Text style={[styles.dropdownItemText, !searchCategory && { fontWeight: '600' }]}>
-                        All Categories
-                      </Text>
-                    </View>
-                    {!searchCategory && (
-                      <Text style={styles.checkmark}>✓</Text>
-                    )}
-                  </TouchableOpacity>
-                  {CATEGORIES.map((cat) => {
-                    const isSelected = searchCategory === cat;
-                    const categoryColor = CATEGORY_COLORS[cat] || '#9E9E9E';
-                    return (
-                      <TouchableOpacity
-                        key={cat}
-                        style={[
-                          styles.dropdownItem,
-                          isSelected && {
-                            backgroundColor: categoryColor + '20',
-                            borderLeftWidth: 4,
-                            borderLeftColor: categoryColor,
-                          },
-                        ]}
-                        onPress={() => {
-                          setSearchCategory(cat);
-                          setShowCategoryDropdown(false);
-                        }}>
-                        <View style={styles.dropdownItemLeft}>
-                          <View
-                            style={[
-                              styles.categoryColorDot,
-                              { backgroundColor: categoryColor },
-                            ]}
-                          />
-                          <Text style={[styles.dropdownItemText, isSelected && { fontWeight: '600' }]}>
-                            {cat}
-                          </Text>
-                        </View>
-                        {isSelected && (
-                          <Text style={styles.checkmark}>✓</Text>
-                        )}
-                      </TouchableOpacity>
-                    );
-                  })}
-                </ScrollView>
-              </View>
+              accessibilityRole="button"
+              accessibilityLabel="Clear search"
+              hitSlop={12}
+              onPress={() => setQuery('')}>
+              <Feather name="x" size={18} color={COLORS.gray} />
             </TouchableOpacity>
-          </Modal>
+          ) : null}
         </View>
 
-        {/* Place Search */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Place</Text>
-          <TextInput
-            style={styles.input}
-            value={searchPlace}
-            onChangeText={setSearchPlace}
-            placeholder="e.g., Chipotle, Walmart, Amazon"
-            autoCapitalize="words"
+        <View style={styles.filterGrid}>
+          <FilterField
+            label="From"
+            value={formatDate(fromDate)}
+            icon="calendar"
+            onPress={() => setOpenDatePicker('from')}
+          />
+          <FilterField
+            label="To"
+            value={formatDate(toDate)}
+            icon="calendar"
+            onPress={() => setOpenDatePicker('to')}
           />
         </View>
-
-        {/* Description Search */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Description</Text>
-          <TextInput
-            style={styles.input}
-            value={searchDescription}
-            onChangeText={setSearchDescription}
-            placeholder="e.g., lunch, birthday gift, team meeting"
-            autoCapitalize="sentences"
+        <DatePickerPanel
+          visible={openDatePicker === 'from'}
+          value={fromDate}
+          onChange={setFromDate}
+          onClose={() => setOpenDatePicker(null)}
+          title="From date"
+          maximumDate={toDate}
+        />
+        <DatePickerPanel
+          visible={openDatePicker === 'to'}
+          value={toDate}
+          onChange={setToDate}
+          onClose={() => setOpenDatePicker(null)}
+          title="To date"
+          minimumDate={fromDate}
+          maximumDate={new Date()}
+        />
+        <View style={styles.filterGrid}>
+          <FilterField
+            label="Category"
+            value={searchCategory || 'All categories'}
+            icon="chevron-down"
+            onPress={() => setShowCategoryPicker(true)}
           />
         </View>
+        <CategoryPicker
+          visible={showCategoryPicker}
+          selectedCategory={searchCategory}
+          onSelect={setSearchCategory}
+          onClose={() => setShowCategoryPicker(false)}
+          allLabel="All categories"
+        />
 
-        {/* Clear Filters Button */}
-        {hasFilters && (
-            <TouchableOpacity style={styles.clearButton} onPress={clearFilters}>
-              <Text style={styles.clearButtonText}>Reset filters</Text>
+        <View style={styles.summary}>
+          <View style={styles.summaryText}>
+            <Text style={styles.summaryCount}>
+              {results.length} {results.length === 1 ? 'transaction' : 'transactions'}
+            </Text>
+            <Text style={styles.summaryTotals}>
+              {formatMoney(moneyOut)} out · {formatMoney(moneyIn)} in
+            </Text>
+          </View>
+          {hasFilters && (
+            <TouchableOpacity accessibilityRole="button" hitSlop={12} onPress={clearFilters}>
+              <Text style={styles.reset}>Reset filters</Text>
             </TouchableOpacity>
-        )}
-
-        <View style={styles.resultsSummary}>
-          <Text style={styles.resultsTitle}>Results</Text>
-          <Text style={styles.resultsCount}>
-            {transactionCount} {transactionCount === 1 ? 'transaction' : 'transactions'}
-          </Text>
-          <Text style={styles.resultsTotal}>Total: {formatMoney(totalAmount)}</Text>
+          )}
         </View>
 
-        {/* Transaction List */}
-        {filteredTransactions.length === 0 ? (
-          <View style={styles.emptyContainer}>
-            <Text style={styles.emptyText}>No expenses found matching your search criteria.</Text>
-            <Text style={styles.emptySubtext}>Try adjusting your filters or time period.</Text>
+        {results.length === 0 ? (
+          <View style={styles.empty}>
+            <Text style={styles.emptyTitle}>No transactions found</Text>
+            <Text style={styles.emptyText}>Try a different search or a wider date range.</Text>
           </View>
         ) : (
-          <View style={styles.transactionsList}>
-            {filteredTransactions.map((transaction) => (
-              <View key={transaction.id} style={styles.transactionItem}>
-                <View style={styles.transactionInfo}>
-                  <View style={styles.transactionHeader}>
-                    <Text style={styles.transactionCategory}>{transaction.category}</Text>
-                    <View
-                      style={[
-                        styles.categoryDot,
-                        { backgroundColor: CATEGORY_COLORS[transaction.category] || '#9E9E9E' },
-                      ]}
-                    />
-                  </View>
-                  {transaction.place && <Text style={styles.transactionPlace}>{transaction.place}</Text>}
-                  {transaction.description && <Text style={styles.transactionDescription}>{transaction.description}</Text>}
-                  <Text style={styles.transactionDate}>{formatDate(transaction.date)}</Text>
-                </View>
-                <View style={styles.transactionRight}>
-                  <Text style={styles.transactionAmount}>{formatMoney(transaction.amount)}</Text>
-                  <View style={styles.transactionActions}>
-                    <TouchableOpacity onPress={() => handleEdit(transaction)}>
-                      <Text style={styles.editButton}>Edit</Text>
-                    </TouchableOpacity>
-                    <TouchableOpacity onPress={() => handleDelete(transaction.id)}>
-                      <Text style={styles.deleteButton}>Delete</Text>
-                    </TouchableOpacity>
-                  </View>
-                </View>
-              </View>
-            ))}
-          </View>
+          <TransactionDayGroups transactions={results} onEdit={handleEdit} onDelete={handleDelete} />
         )}
       </ScrollView>
 
@@ -372,53 +260,51 @@ export default function SearchScreen() {
         transparent
         animationType="slide"
         onRequestClose={handleCancelEdit}>
-        <View style={styles.editModalOverlay}>
-          <View style={styles.editModalContent}>
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
             <ScrollView keyboardShouldPersistTaps="handled">
-              <Text style={styles.editModalTitle}>Edit Expense</Text>
+              <Text style={styles.modalTitle}>Edit expense</Text>
 
               <Text style={styles.fieldLabel}>Amount</Text>
               <TextInput
                 style={styles.input}
                 value={editAmount}
                 onChangeText={setEditAmount}
+                accessibilityLabel="Amount"
                 placeholder="0.00"
+                placeholderTextColor={COLORS.gray}
                 keyboardType="decimal-pad"
               />
 
               <Text style={styles.fieldLabel}>Category</Text>
               <TouchableOpacity
-                style={styles.dropdownButton}
-                onPress={() => setShowEditCategoryDropdown(true)}>
-                <Text style={styles.dropdownButtonText}>{editCategory}</Text>
-                <View
-                  style={[
-                    styles.categoryColorIndicator,
-                    { backgroundColor: CATEGORY_COLORS[editCategory] || '#9E9E9E' },
-                  ]}
-                />
+                accessibilityRole="button"
+                style={styles.selectField}
+                onPress={() => setShowEditCategoryPicker(true)}>
+                <CategoryIcon category={editCategory} size={30} />
+                <Text style={styles.selectText}>{editCategory}</Text>
+                <Feather name="chevron-down" size={18} color={COLORS.gray} />
               </TouchableOpacity>
 
-              <Text style={styles.fieldLabel}>Place (Optional)</Text>
+              <Text style={styles.fieldLabel}>Place (optional)</Text>
               <TextInput
                 style={styles.input}
                 value={editPlace}
                 onChangeText={setEditPlace}
+                accessibilityLabel="Place"
                 placeholder="e.g., Walmart, Amazon"
+                placeholderTextColor={COLORS.gray}
                 autoCapitalize="words"
               />
 
               <Text style={styles.fieldLabel}>Date</Text>
-              <TouchableOpacity style={styles.dateButton} onPress={() => setShowEditDatePicker(true)}>
-                <Text style={styles.dateButtonText}>
-                  {editDate ? formatDate(editDate) : 'Today'}
-                </Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={styles.selectField}
+                onPress={() => setShowEditDatePicker(true)}>
+                <Feather name="calendar" size={18} color={COLORS.accent} />
+                <Text style={styles.selectText}>{editDate ? formatDate(editDate) : 'Today'}</Text>
               </TouchableOpacity>
-              {editDate && (
-                <TouchableOpacity style={styles.clearDateButton} onPress={() => setEditDate(null)}>
-                  <Text style={styles.clearDateText}>Clear date</Text>
-                </TouchableOpacity>
-              )}
               <DatePickerPanel
                 visible={showEditDatePicker}
                 value={editDate || new Date()}
@@ -427,385 +313,138 @@ export default function SearchScreen() {
                 maximumDate={new Date()}
               />
 
-              <Text style={styles.fieldLabel}>Description (Optional)</Text>
+              <Text style={styles.fieldLabel}>Description (optional)</Text>
               <TextInput
-                style={styles.input}
+                style={[styles.input, styles.multiline]}
                 value={editDescription}
                 onChangeText={setEditDescription}
+                accessibilityLabel="Description"
                 placeholder="e.g., lunch, birthday gift"
+                placeholderTextColor={COLORS.gray}
                 multiline
                 numberOfLines={3}
               />
 
-              <View style={styles.editButtons}>
-                <TouchableOpacity style={styles.cancelButton} onPress={handleCancelEdit}>
-                  <Text style={styles.cancelButtonText}>Cancel</Text>
+              <View style={styles.modalButtons}>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  style={[styles.modalButton, styles.cancelButton]}
+                  onPress={handleCancelEdit}>
+                  <Text style={styles.cancelText}>Cancel</Text>
                 </TouchableOpacity>
-                <TouchableOpacity style={styles.saveButton} onPress={handleSaveEdit}>
-                  <Text style={styles.saveButtonText}>Save</Text>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  style={[styles.modalButton, styles.saveButton]}
+                  onPress={handleSaveEdit}>
+                  <Text style={styles.saveText}>Save</Text>
                 </TouchableOpacity>
               </View>
             </ScrollView>
+            <CategoryPicker
+              visible={showEditCategoryPicker}
+              selectedCategory={editCategory}
+              onSelect={setEditCategory}
+              onClose={() => setShowEditCategoryPicker(false)}
+            />
           </View>
         </View>
-      </Modal>
-
-      <Modal
-        visible={showEditCategoryDropdown}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowEditCategoryDropdown(false)}>
-        <TouchableOpacity
-          style={styles.modalOverlay}
-          activeOpacity={1}
-          onPress={() => setShowEditCategoryDropdown(false)}>
-          <View style={styles.dropdownMenu} onStartShouldSetResponder={() => true}>
-            <ScrollView style={styles.dropdownScrollView}>
-              {CATEGORIES.map((cat) => {
-                const isSelected = editCategory === cat;
-                const categoryColor = CATEGORY_COLORS[cat] || '#9E9E9E';
-                return (
-                  <TouchableOpacity
-                    key={cat}
-                    style={[
-                      styles.dropdownItem,
-                      isSelected && {
-                        backgroundColor: categoryColor + '20',
-                        borderLeftWidth: 4,
-                        borderLeftColor: categoryColor,
-                      },
-                    ]}
-                    onPress={() => {
-                      setEditCategory(cat);
-                      setShowEditCategoryDropdown(false);
-                    }}>
-                    <View style={styles.dropdownItemLeft}>
-                      <View style={[styles.categoryColorDot, { backgroundColor: categoryColor }]} />
-                      <Text style={[styles.dropdownItemText, isSelected && { fontWeight: '600' }]}>
-                        {cat}
-                      </Text>
-                    </View>
-                    {isSelected && <Text style={styles.checkmark}>✓</Text>}
-                  </TouchableOpacity>
-                );
-              })}
-            </ScrollView>
-          </View>
-        </TouchableOpacity>
       </Modal>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: COLORS.pageBackground,
-  },
-  content: {
-    flex: 1,
-  },
-  section: {
-    backgroundColor: COLORS.tileBackground,
-    borderRadius: 14,
-    padding: 20,
-    marginBottom: 10,
-  },
-  sectionTitle: {
-    fontSize: 16,
-    fontWeight: '600',
-    marginBottom: 12,
-    color: '#333',
-  },
-  dateRangeContainer: {
-    gap: 12,
-  },
-  datePickerRow: {
+  container: { flex: 1, backgroundColor: COLORS.pageBackground },
+  content: { flex: 1 },
+  searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
-  },
-  dateLabel: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#333',
-    width: 50,
-  },
-  dateButton: {
-    flex: 1,
+    gap: 10,
+    minHeight: 50,
+    marginTop: 12,
+    marginBottom: 10,
+    paddingHorizontal: 16,
+    borderRadius: 18,
     borderWidth: 1,
     borderColor: COLORS.lightGray,
-    borderRadius: 8,
-    padding: 12,
-    backgroundColor: COLORS.offWhite,
+    backgroundColor: COLORS.white,
   },
-  dateButtonText: {
-    fontSize: 16,
-    color: '#333',
+  searchInput: { flex: 1, minWidth: 0, minHeight: 48, fontSize: 16, color: COLORS.black },
+  filterGrid: { flexDirection: 'row', gap: 10, marginBottom: 10 },
+  filterField: {
+    flex: 1,
+    minWidth: 0,
+    paddingHorizontal: 16,
+    paddingVertical: 10,
+    borderRadius: 18,
+    backgroundColor: COLORS.white,
   },
-  dropdownButton: {
+  filterLabel: { fontSize: 11, color: COLORS.gray, marginBottom: 3 },
+  filterValueRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  filterValue: { flex: 1, fontSize: 14, fontWeight: '600', color: COLORS.black },
+  summary: {
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: COLORS.lightGray,
-    borderRadius: 8,
-    padding: 12,
-    backgroundColor: COLORS.offWhite,
-  },
-  dropdownButtonText: {
-    fontSize: 16,
-    flex: 1,
-  },
-  categoryColorIndicator: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    marginLeft: 8,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  dropdownMenu: {
-    backgroundColor: '#fff',
-    borderRadius: 8,
-    width: '80%',
-    maxHeight: '70%',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5,
-    overflow: 'hidden',
-  },
-  dropdownScrollView: {
-    maxHeight: 400,
-  },
-  dropdownItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-  },
-  dropdownItemLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  categoryColorDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    marginRight: 12,
-  },
-  dropdownItemText: {
-    fontSize: 16,
-    color: '#333',
-  },
-  checkmark: {
-    fontSize: 18,
-    color: COLORS.primary,
-    fontWeight: 'bold',
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: COLORS.lightGray,
-    borderRadius: 8,
-    padding: 12,
-    fontSize: 16,
-    backgroundColor: COLORS.offWhite,
-  },
-  clearButton: {
-    backgroundColor: COLORS.primaryDark,
-    padding: 12,
-    borderRadius: 8,
-    alignItems: 'center',
-    marginHorizontal: 20,
-    marginBottom: 10,
-  },
-  clearButtonText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  resultsSummary: {
-    backgroundColor: COLORS.tileBackground,
-    borderRadius: 14,
-    padding: 20,
-    marginBottom: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
-  },
-  resultsTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#333',
-    marginBottom: 8,
-  },
-  resultsCount: {
-    fontSize: 14,
-    color: '#666',
-    marginBottom: 4,
-  },
-  resultsTotal: {
-    fontSize: 24,
-    fontWeight: 'bold',
-    color: '#d32f2f',
-  },
-  transactionsList: {
-    paddingBottom: 20,
-  },
-  transactionItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: COLORS.tileBackground,
-    padding: 16,
-    marginBottom: 1,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-  },
-  transactionInfo: {
-    flex: 1,
-  },
-  transactionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: 4,
-  },
-  transactionCategory: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#333',
-    marginRight: 8,
-  },
-  categoryDot: {
-    width: 10,
-    height: 10,
-    borderRadius: 5,
-  },
-  transactionPlace: {
-    fontSize: 14,
-    color: '#666',
-    fontStyle: 'italic',
-    marginBottom: 2,
-  },
-  transactionDescription: {
-    fontSize: 14,
-    color: '#555',
-    marginBottom: 2,
-  },
-  transactionDate: {
-    fontSize: 14,
-    color: '#999',
-  },
-  transactionAmount: {
-    fontSize: 18,
-    fontWeight: 'bold',
-    color: '#d32f2f',
-    marginBottom: 4,
-  },
-  transactionRight: {
-    alignItems: 'flex-end',
-  },
-  transactionActions: {
-    flexDirection: 'row',
     gap: 12,
+    marginTop: 12,
+    marginBottom: 20,
   },
-  editButton: {
-    fontSize: 14,
-    color: COLORS.primary,
-  },
-  deleteButton: {
-    fontSize: 14,
-    color: '#d32f2f',
-  },
-  editModalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'flex-end',
-  },
-  editModalContent: {
-    backgroundColor: COLORS.tileBackground,
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    padding: 20,
+  summaryText: { flex: 1 },
+  summaryCount: { fontFamily: FONTS.display, fontSize: 18, color: COLORS.black },
+  summaryTotals: { fontSize: 13, color: COLORS.gray, marginTop: 3 },
+  reset: { fontSize: 13, fontWeight: '600', color: COLORS.accent },
+  empty: { alignItems: 'center', padding: 32 },
+  emptyTitle: { fontSize: 16, fontWeight: '600', color: COLORS.black, marginBottom: 6 },
+  emptyText: { fontSize: 14, color: COLORS.gray, textAlign: 'center' },
+  modalOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(29, 41, 34, 0.5)' },
+  modalContent: {
+    width: '100%',
+    maxWidth: 640,
     maxHeight: '85%',
+    alignSelf: 'center',
+    padding: 20,
+    borderTopLeftRadius: 26,
+    borderTopRightRadius: 26,
+    backgroundColor: COLORS.white,
   },
-  editModalTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#333',
+  modalTitle: { fontFamily: FONTS.display, fontSize: 21, color: COLORS.black, marginBottom: 16 },
+  fieldLabel: { fontSize: 13, fontWeight: '600', color: COLORS.black, marginBottom: 8 },
+  input: {
+    minHeight: 48,
     marginBottom: 16,
-  },
-  fieldLabel: {
-    fontSize: 14,
-    fontWeight: '600',
-    color: '#333',
-    marginBottom: 8,
-    marginTop: 4,
-  },
-  clearDateButton: {
-    alignSelf: 'flex-start',
-    marginTop: 8,
-    marginBottom: 4,
-  },
-  clearDateText: {
-    fontSize: 14,
-    color: COLORS.primary,
-  },
-  editButtons: {
-    flexDirection: 'row',
-    gap: 12,
-    marginTop: 20,
-    marginBottom: 8,
-  },
-  cancelButton: {
-    flex: 1,
-    backgroundColor: '#f5f5f5',
-    padding: 12,
-    borderRadius: 8,
-    alignItems: 'center',
+    paddingHorizontal: 16,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: COLORS.lightGray,
-  },
-  cancelButtonText: {
+    backgroundColor: COLORS.offWhite,
     fontSize: 16,
-    fontWeight: '600',
-    color: '#666',
+    color: COLORS.black,
   },
-  saveButton: {
+  multiline: { minHeight: 84, paddingVertical: 12, textAlignVertical: 'top' },
+  selectField: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    minHeight: 48,
+    marginBottom: 16,
+    paddingHorizontal: 12,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: COLORS.lightGray,
+    backgroundColor: COLORS.offWhite,
+  },
+  selectText: { flex: 1, fontSize: 16, color: COLORS.black },
+  modalButtons: { flexDirection: 'row', gap: 12, marginTop: 4, marginBottom: 8 },
+  modalButton: {
     flex: 1,
-    backgroundColor: COLORS.primary,
-    padding: 12,
-    borderRadius: 8,
+    minHeight: 50,
+    borderRadius: 16,
     alignItems: 'center',
+    justifyContent: 'center',
   },
-  saveButtonText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#fff',
-  },
-  emptyContainer: {
-    padding: 40,
-    alignItems: 'center',
-  },
-  emptyText: {
-    textAlign: 'center',
-    color: '#999',
-    fontSize: 16,
-    marginBottom: 8,
-  },
-  emptySubtext: {
-    textAlign: 'center',
-    color: '#999',
-    fontSize: 14,
-    fontStyle: 'italic',
-  },
+  cancelButton: { backgroundColor: COLORS.offWhite, borderWidth: 1, borderColor: COLORS.lightGray },
+  cancelText: { fontSize: 15, fontWeight: '600', color: COLORS.gray },
+  saveButton: { backgroundColor: COLORS.primary },
+  saveText: { fontSize: 15, fontWeight: '600', color: COLORS.white },
 });
-

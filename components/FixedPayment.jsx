@@ -1,3 +1,4 @@
+import { Text } from '@/components/AppText';
 import DatePickerPanel from '@/components/DatePickerPanel';
 import { COLORS } from '@/constants/colors';
 import { confirmAction } from '@/utils/confirmAlert';
@@ -10,7 +11,7 @@ import {
   getSubscriptionPeriodKey,
 } from '@/utils/subscriptionUtils';
 import { useState } from 'react';
-import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 
 const formatDate = (date) => date.toLocaleDateString('en-US', {
   month: 'short', day: 'numeric', year: 'numeric',
@@ -123,8 +124,8 @@ const styles = StyleSheet.create({
   arrowText: { color: COLORS.primary, fontSize: 27 },
   date: { color: COLORS.black, fontWeight: '700', fontSize: 15 },
   status: { color: COLORS.darkGray, fontSize: 13 },
-  overdue: { color: '#A02E35' },
-  paid: { color: '#166342', fontWeight: '700' },
+  overdue: { color: COLORS.error },
+  paid: { color: COLORS.income, fontWeight: '700' },
   detail: { color: COLORS.darkGray, fontSize: 14 },
   confirmation: { gap: 6 },
   primary: { minHeight: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: COLORS.primary, borderRadius: 10 },

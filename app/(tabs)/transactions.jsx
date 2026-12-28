@@ -1,14 +1,19 @@
+import { Text, TextInput } from '@/components/AppText';
 import ScreenHeader from '@/components/ScreenHeader';
 import { useBudget } from '@/components/BudgetContext';
 import BudgetHealthWidget from '@/components/BudgetHealthWidget';
+import CategoryIcon from '@/components/CategoryIcon';
 import CategoryPicker from '@/components/CategoryPicker';
 import DatePickerPanel from '@/components/DatePickerPanel';
+import FilterChips from '@/components/FilterChips';
 import FixedPayment from '@/components/FixedPayment';
+import HeroCard from '@/components/HeroCard';
 import { useIncomeSchedules } from '@/components/IncomeScheduleContext';
 import { useSubscriptions } from '@/components/SubscriptionsContext';
 import { useTransactions } from '@/components/TransactionsContext';
-import { CATEGORY_COLORS } from '@/constants/categories';
+import { CATEGORIES, CATEGORY_COLORS } from '@/constants/categories';
 import { COLORS, SCREEN_CONTENT } from '@/constants/colors';
+import { FONTS } from '@/constants/fonts';
 import {
   BUDGET_PERIOD_BIWEEKLY,
   BUDGET_PERIOD_OPTIONS,
@@ -43,9 +48,10 @@ import {
 import { confirmDelete } from '@/utils/confirmAlert';
 import { formatMoney, toNumber } from '@/utils/moneyUtils';
 import { showAlert } from '@/utils/showAlert';
-import { useRouter } from 'expo-router';
+import Feather from '@expo/vector-icons/Feather';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Switch, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet, Switch, TouchableOpacity, View } from 'react-native';
 
 // Helper to get period keys
 const getCurrentWeekKey = (date) => {
@@ -83,13 +89,24 @@ const getCurrentYearKey = (date) => {
   return date.getFullYear().toString();
 };
 
+const VIEWS = [
+  { key: 'expenses', label: 'Expenses', title: 'Add transaction' },
+  { key: 'subscriptions', label: 'Fixed costs', title: 'Fixed costs' },
+  { key: 'budget', label: 'Budget', title: 'Budget' },
+  { key: 'income', label: 'Income', title: 'Income' },
+];
+const QUICK_CATEGORY_COUNT = 7;
+
 export default function TransactionsScreen() {
   const { transactions, isLoading: transactionsLoading, saveFixedPayment, addTransaction, deleteTransaction, updateTransaction, syncScheduledIncome, removeScheduledIncome, getExpenses, getIncome } = useTransactions();
   const { budgets, addBudget, updateBudget, deleteBudget } = useBudget();
   const { subscriptions, addSubscription, updateSubscription, deleteSubscription } = useSubscriptions();
   const { incomeSchedules, addIncomeSchedule, updateIncomeSchedule, deleteIncomeSchedule } = useIncomeSchedules();
   const router = useRouter();
-  const [viewMode, setViewMode] = useState('expenses'); // 'expenses', 'subscriptions', 'budget', 'income'
+  // The open view lives in the route so other screens can link straight to it
+  const { view } = useLocalSearchParams();
+  const activeView = VIEWS.find(({ key }) => key === view) || VIEWS[0];
+  const viewMode = activeView.key;
 
   // Expenses state
   const [amount, setAmount] = useState('');
@@ -184,6 +201,18 @@ export default function TransactionsScreen() {
 
   const expenses = getExpenses();
   const income = getIncome();
+
+  // Most-used categories first; the selected one is always visible
+  const quickCategories = useMemo(() => {
+    const counts = {};
+    transactions.forEach((t) => {
+      if (t.type === 'expense') counts[t.category] = (counts[t.category] || 0) + 1;
+    });
+    const ranked = [...CATEGORIES]
+      .sort((a, b) => (counts[b] || 0) - (counts[a] || 0))
+      .slice(0, QUICK_CATEGORY_COUNT);
+    return ranked.includes(category) ? ranked : [...ranked.slice(0, -1), category];
+  }, [transactions, category]);
 
   // Budget helper functions
   const getPeriodKey = (period, date) => getPeriodKeyForDate(period, date);
@@ -795,31 +824,55 @@ export default function TransactionsScreen() {
 
   const renderExpensesView = () => (
     <>
-      <View style={styles.form}>
-        <Text style={styles.label}>Amount</Text>
-        <TextInput
-          style={styles.input}
-          value={amount}
-          onChangeText={setAmount}
-          placeholder="0.00"
-          keyboardType="decimal-pad"
-        />
-
-        <Text style={styles.label}>Category</Text>
-        <TouchableOpacity
-          style={styles.dropdownButton}
-          onPress={() => setShowCategoryDropdown(true)}>
-          <Text style={[styles.dropdownButtonText, { color: category ? '#333' : '#999' }]}>
-            {category || 'Select Category'}
-          </Text>
-          <View
-            style={[
-              styles.categoryColorIndicator,
-              { backgroundColor: CATEGORY_COLORS[category] || '#9E9E9E' },
-            ]}
+      <HeroCard>
+        <Text style={styles.heroLabel}>New expense</Text>
+        <View style={styles.heroAmountRow}>
+          <Text style={styles.heroCurrency}>$</Text>
+          <TextInput
+            style={styles.heroInput}
+            value={amount}
+            onChangeText={setAmount}
+            accessibilityLabel="Expense amount"
+            placeholder="0.00"
+            placeholderTextColor="rgba(255, 255, 255, 0.5)"
+            keyboardType="decimal-pad"
           />
-        </TouchableOpacity>
+        </View>
+      </HeroCard>
 
+      <Text style={styles.sectionTitle}>Choose a category</Text>
+      <View style={styles.categoryGrid}>
+        {quickCategories.map((cat) => {
+          const isSelected = cat === category;
+          return (
+            <TouchableOpacity
+              key={cat}
+              accessibilityRole="button"
+              accessibilityState={{ selected: isSelected }}
+              style={[styles.categoryTile, isSelected && styles.categoryTileActive]}
+              onPress={() => setCategory(cat)}>
+              <CategoryIcon category={cat} size={36} />
+              <Text
+                numberOfLines={2}
+                style={[styles.categoryTileText, isSelected && styles.categoryTileTextActive]}>
+                {cat}
+              </Text>
+            </TouchableOpacity>
+          );
+        })}
+        <TouchableOpacity
+          accessibilityRole="button"
+          accessibilityLabel="More categories"
+          style={styles.categoryTile}
+          onPress={() => setShowCategoryDropdown(true)}>
+          <View style={styles.moreIcon}>
+            <Feather name="grid" size={17} color={COLORS.accent} />
+          </View>
+          <Text style={styles.categoryTileText}>More</Text>
+        </TouchableOpacity>
+      </View>
+
+      <View style={styles.form}>
         <CategoryPicker
           visible={showCategoryDropdown}
           selectedCategory={category}
@@ -906,13 +959,13 @@ export default function TransactionsScreen() {
                     <TouchableOpacity
                       style={styles.dropdownButton}
                       onPress={() => setShowEditCategoryDropdown(true)}>
-                      <Text style={[styles.dropdownButtonText, { color: editCategory ? '#333' : '#999' }]}>
+                      <Text style={[styles.dropdownButtonText, { color: editCategory ? COLORS.black : COLORS.gray }]}>
                         {editCategory || 'Select Category'}
                       </Text>
                       <View
                         style={[
                           styles.categoryColorIndicator,
-                          { backgroundColor: CATEGORY_COLORS[editCategory] || '#9E9E9E' },
+                          { backgroundColor: CATEGORY_COLORS[editCategory] || COLORS.gray },
                         ]}
                       />
                     </TouchableOpacity>
@@ -1254,7 +1307,7 @@ export default function TransactionsScreen() {
               <View style={styles.categoryChipContainer}>
                 {getSelectableBudgetCategories().map((cat) => {
                   const selected = budgetCategories.includes(cat);
-                  const categoryColor = CATEGORY_COLORS[cat] || '#9E9E9E';
+                  const categoryColor = CATEGORY_COLORS[cat] || COLORS.gray;
                   return (
                     <TouchableOpacity
                       key={cat}
@@ -1305,8 +1358,8 @@ export default function TransactionsScreen() {
               <Switch
                 value={isRecurring}
                 onValueChange={setIsRecurring}
-                trackColor={{ false: '#e0e0e0', true: COLORS.primary }}
-                thumbColor={isRecurring ? '#fff' : '#f4f3f4'}
+                trackColor={{ false: COLORS.lightGray, true: COLORS.accent }}
+                thumbColor={isRecurring ? COLORS.white : COLORS.white}
               />
               <Text style={styles.switchLabel}>
                 {isRecurring ? 'Enabled' : 'Disabled'}
@@ -1406,7 +1459,7 @@ export default function TransactionsScreen() {
               <View style={styles.categoryChipContainer}>
                 {getSelectableBudgetCategories().map((cat) => {
                   const selected = editBudgetCategories.includes(cat);
-                  const categoryColor = CATEGORY_COLORS[cat] || '#9E9E9E';
+                  const categoryColor = CATEGORY_COLORS[cat] || COLORS.gray;
                   return (
                     <TouchableOpacity
                       key={cat}
@@ -1457,8 +1510,8 @@ export default function TransactionsScreen() {
               <Switch
                 value={editIsRecurring}
                 onValueChange={setEditIsRecurring}
-                trackColor={{ false: '#e0e0e0', true: COLORS.primary }}
-                thumbColor={editIsRecurring ? '#fff' : '#f4f3f4'}
+                trackColor={{ false: COLORS.lightGray, true: COLORS.accent }}
+                thumbColor={editIsRecurring ? COLORS.white : COLORS.white}
               />
               <Text style={styles.switchLabel}>
                 {editIsRecurring ? 'Enabled' : 'Disabled'}
@@ -1552,7 +1605,7 @@ export default function TransactionsScreen() {
         <TouchableOpacity
           style={styles.goToGraphsButton}
           onPress={() => router.push('/(tabs)/graphs')}>
-          <Text style={styles.goToGraphsButtonText}>Go to Graphs</Text>
+          <Text style={styles.goToGraphsButtonText}>Go to Insights</Text>
         </TouchableOpacity>
       </View>
     </>
@@ -1728,13 +1781,13 @@ export default function TransactionsScreen() {
           <TouchableOpacity
             style={styles.dropdownButton}
             onPress={() => setShowSubscriptionCategoryDropdown(true)}>
-            <Text style={[styles.dropdownButtonText, { color: subscriptionCategory ? '#333' : '#999' }]}>
+            <Text style={[styles.dropdownButtonText, { color: subscriptionCategory ? COLORS.black : COLORS.gray }]}>
               {subscriptionCategory || 'Select Category'}
             </Text>
             <View
               style={[
                 styles.categoryColorIndicator,
-                { backgroundColor: CATEGORY_COLORS[subscriptionCategory] || '#9E9E9E' },
+                { backgroundColor: CATEGORY_COLORS[subscriptionCategory] || COLORS.gray },
               ]}
             />
           </TouchableOpacity>
@@ -1802,13 +1855,13 @@ export default function TransactionsScreen() {
           <TouchableOpacity
             style={styles.dropdownButton}
             onPress={() => setShowEditSubscriptionCategoryDropdown(true)}>
-            <Text style={[styles.dropdownButtonText, { color: editSubscriptionCategory ? '#333' : '#999' }]}>
+            <Text style={[styles.dropdownButtonText, { color: editSubscriptionCategory ? COLORS.black : COLORS.gray }]}>
               {editSubscriptionCategory || 'Select Category'}
             </Text>
             <View
               style={[
                 styles.categoryColorIndicator,
-                { backgroundColor: CATEGORY_COLORS[editSubscriptionCategory] || '#9E9E9E' },
+                { backgroundColor: CATEGORY_COLORS[editSubscriptionCategory] || COLORS.gray },
               ]}
             />
           </TouchableOpacity>
@@ -1861,54 +1914,15 @@ export default function TransactionsScreen() {
     </>
   );
 
-  const getViewTitle = () => {
-    if (viewMode === 'expenses') return 'Expenses';
-    if (viewMode === 'subscriptions') return 'Fixed Costs';
-    if (viewMode === 'income') return 'Income';
-    if (viewMode === 'budget') return 'Budget';
-    return 'Transactions';
-  };
-
   return (
     <View style={styles.container}>
-      <ScreenHeader title={getViewTitle()}>
-        <View style={styles.viewToggle}>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityState={{ selected: viewMode === 'expenses' }}
-            style={[styles.viewToggleButton, viewMode === 'expenses' && styles.viewToggleButtonActive]}
-            onPress={() => setViewMode('expenses')}>
-            <Text style={[styles.viewToggleButtonText, viewMode === 'expenses' && styles.viewToggleButtonTextActive]}>
-              Expenses
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityState={{ selected: viewMode === 'subscriptions' }}
-            style={[styles.viewToggleButton, viewMode === 'subscriptions' && styles.viewToggleButtonActive]}
-            onPress={() => setViewMode('subscriptions')}>
-            <Text style={[styles.viewToggleButtonText, viewMode === 'subscriptions' && styles.viewToggleButtonTextActive]}>
-              Fixed Costs
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityState={{ selected: viewMode === 'budget' }}
-            style={[styles.viewToggleButton, viewMode === 'budget' && styles.viewToggleButtonActive]}
-            onPress={() => setViewMode('budget')}>
-            <Text style={[styles.viewToggleButtonText, viewMode === 'budget' && styles.viewToggleButtonTextActive]}>
-              Budget
-            </Text>
-          </TouchableOpacity>
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityState={{ selected: viewMode === 'income' }}
-            style={[styles.viewToggleButton, viewMode === 'income' && styles.viewToggleButtonActive]}
-            onPress={() => setViewMode('income')}>
-            <Text style={[styles.viewToggleButtonText, viewMode === 'income' && styles.viewToggleButtonTextActive]}>
-              Income
-            </Text>
-          </TouchableOpacity>
+      <ScreenHeader title={activeView.title}>
+        <View style={styles.viewChips}>
+          <FilterChips
+            options={VIEWS}
+            value={viewMode}
+            onChange={(key) => router.setParams({ view: key })}
+          />
         </View>
       </ScreenHeader>
 
@@ -1932,75 +1946,117 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.pageBackground,
   },
-  viewToggle: {
-    marginTop: 10,
-    flexWrap: 'wrap',
-    flexDirection: 'row',
-    gap: 6,
-  },
-  viewToggleButton: {
-    minHeight: 42,
-    paddingHorizontal: 12,
-    justifyContent: 'center',
-    borderRadius: 9,
-    backgroundColor: COLORS.offWhite,
-    borderWidth: 1,
-    borderColor: COLORS.lightGray,
-  },
-  viewToggleButtonActive: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  viewToggleButtonText: {
-    color: '#666',
-    fontSize: 13,
-    fontWeight: '600',
-  },
-  viewToggleButtonTextActive: {
-    color: '#fff',
-  },
   content: {
     flex: 1,
   },
+  viewChips: {
+    marginTop: 12,
+  },
+  heroLabel: {
+    fontSize: 13,
+    color: COLORS.onPrimaryMuted,
+    marginBottom: 12,
+  },
+  heroAmountRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255, 255, 255, 0.25)',
+  },
+  heroCurrency: {
+    fontFamily: FONTS.display,
+    fontSize: 28,
+    color: COLORS.onPrimaryAccent,
+  },
+  heroInput: {
+    flex: 1,
+    minWidth: 0,
+    paddingVertical: 8,
+    fontFamily: FONTS.display,
+    fontSize: 38,
+    color: COLORS.white,
+  },
+  categoryGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginBottom: 20,
+  },
+  categoryTile: {
+    flexGrow: 1,
+    flexBasis: '22%',
+    minHeight: 92,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: 4,
+    paddingVertical: 8,
+    borderRadius: 18,
+    borderWidth: 2,
+    borderColor: 'transparent',
+    backgroundColor: COLORS.tileBackground,
+  },
+  categoryTileActive: {
+    borderColor: COLORS.accent,
+    backgroundColor: COLORS.accentLight,
+  },
+  categoryTileText: {
+    fontSize: 11,
+    fontWeight: '600',
+    color: COLORS.gray,
+    textAlign: 'center',
+  },
+  categoryTileTextActive: {
+    color: COLORS.accentDark,
+  },
+  moreIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: COLORS.accentLight,
+  },
   form: {
     backgroundColor: COLORS.tileBackground,
-    borderRadius: 14,
+    borderRadius: 24,
     padding: 20,
     marginBottom: 10,
   },
   formTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#333',
+    fontFamily: FONTS.display,
+    fontSize: 19,
+    color: COLORS.black,
     marginBottom: 16,
   },
   helperText: {
     fontSize: 13,
-    color: '#777',
+    color: COLORS.gray,
     marginBottom: 12,
     lineHeight: 18,
   },
   scheduleCard: {
     backgroundColor: COLORS.tileBackground,
     borderWidth: 1,
-    borderColor: '#e0e0e0',
-    borderRadius: 8,
+    borderColor: COLORS.lightGray,
+    borderRadius: 16,
     padding: 16,
   },
   scheduleTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#333',
+    color: COLORS.black,
     marginBottom: 6,
   },
   scheduleDetail: {
     fontSize: 15,
-    color: '#444',
+    color: COLORS.darkGray,
     marginBottom: 4,
   },
   scheduleSubdetail: {
     fontSize: 13,
-    color: '#666',
+    color: COLORS.gray,
     marginTop: 8,
     marginBottom: 12,
   },
@@ -2012,12 +2068,12 @@ const styles = StyleSheet.create({
     marginTop: 8,
   },
   secondaryButton: {
-    backgroundColor: '#F3EBFF',
+    backgroundColor: COLORS.accentLight,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 6,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: '#E8D5FA',
+    borderColor: COLORS.accentLight,
   },
   secondaryButtonText: {
     color: COLORS.primary,
@@ -2026,14 +2082,14 @@ const styles = StyleSheet.create({
   },
   presetButton: {
     alignSelf: 'flex-start',
-    backgroundColor: '#f0f0f0',
+    backgroundColor: COLORS.lightGray,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 6,
+    borderRadius: 12,
     marginBottom: 12,
   },
   presetButtonText: {
-    color: '#555',
+    color: COLORS.gray,
     fontSize: 13,
     fontWeight: '600',
   },
@@ -2051,7 +2107,7 @@ const styles = StyleSheet.create({
     paddingVertical: 8,
   },
   removePayDayText: {
-    color: '#999',
+    color: COLORS.gray,
     fontSize: 14,
   },
   addPayDayButton: {
@@ -2071,8 +2127,8 @@ const styles = StyleSheet.create({
   },
   scheduledBadge: {
     fontSize: 11,
-    color: COLORS.primary,
-    backgroundColor: '#F3EBFF',
+    color: COLORS.accentDark,
+    backgroundColor: COLORS.accentLight,
     paddingHorizontal: 6,
     paddingVertical: 2,
     borderRadius: 4,
@@ -2084,19 +2140,19 @@ const styles = StyleSheet.create({
   },
   subscriptionDueRule: {
     fontSize: 13,
-    color: '#666',
+    color: COLORS.gray,
     marginTop: 4,
   },
   label: {
-    fontSize: 16,
+    fontSize: 14,
     fontWeight: '600',
     marginBottom: 8,
-    color: '#333',
+    color: COLORS.black,
   },
   input: {
     borderWidth: 1,
     borderColor: COLORS.lightGray,
-    borderRadius: 8,
+    borderRadius: 16,
     padding: 12,
     fontSize: 16,
     marginBottom: 20,
@@ -2108,7 +2164,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     borderWidth: 1,
     borderColor: COLORS.lightGray,
-    borderRadius: 8,
+    borderRadius: 16,
     padding: 12,
     marginBottom: 20,
     backgroundColor: COLORS.offWhite,
@@ -2120,57 +2176,8 @@ const styles = StyleSheet.create({
   categoryColorIndicator: {
     width: 20,
     height: 20,
-    borderRadius: 10,
+    borderRadius: 12,
     marginLeft: 8,
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  dropdownMenu: {
-    backgroundColor: '#fff',
-    borderRadius: 8,
-    width: '80%',
-    maxHeight: '70%',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.25,
-    shadowRadius: 3.84,
-    elevation: 5,
-    overflow: 'hidden',
-  },
-  dropdownScrollView: {
-    maxHeight: 400,
-  },
-  dropdownItem: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 16,
-    borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
-  },
-  dropdownItemLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  categoryColorDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    marginRight: 12,
-  },
-  dropdownItemText: {
-    fontSize: 16,
-    color: '#333',
-  },
-  checkmark: {
-    fontSize: 18,
-    color: COLORS.primary,
-    fontWeight: 'bold',
   },
   dateSection: {
     flexDirection: 'row',
@@ -2182,77 +2189,35 @@ const styles = StyleSheet.create({
     flex: 1,
     borderWidth: 1,
     borderColor: COLORS.lightGray,
-    borderRadius: 8,
+    borderRadius: 16,
     padding: 12,
     backgroundColor: COLORS.offWhite,
   },
   dateButtonText: {
     fontSize: 16,
-    color: '#333',
+    color: COLORS.black,
   },
   clearDateButton: {
     paddingHorizontal: 12,
     paddingVertical: 12,
-    backgroundColor: '#f5f5f5',
-    borderRadius: 8,
+    backgroundColor: COLORS.offWhite,
+    borderRadius: 16,
     borderWidth: 1,
     borderColor: COLORS.lightGray,
   },
   clearDateText: {
     fontSize: 14,
-    color: '#666',
+    color: COLORS.gray,
     fontWeight: '600',
-  },
-  datePickerContainer: {
-    width: '100%',
-    marginTop: 8,
-    marginBottom: 20,
-  },
-  datePickerWrapper: {
-    backgroundColor: '#fff',
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: '#e0e0e0',
-    overflow: 'hidden',
-    width: '100%',
-  },
-  datePickerHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    padding: 12,
-    backgroundColor: '#f5f5f5',
-    borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
-  },
-  datePickerHeaderText: {
-    fontSize: 16,
-    fontWeight: '600',
-    color: '#333',
-  },
-  datePickerDoneButton: {
-    paddingHorizontal: 16,
-    paddingVertical: 6,
-    backgroundColor: COLORS.primary,
-    borderRadius: 6,
-  },
-  datePickerDoneText: {
-    color: '#fff',
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  datePicker: {
-    width: '100%',
-    alignSelf: 'center',
   },
   addButton: {
     backgroundColor: COLORS.primary,
     padding: 16,
-    borderRadius: 8,
+    borderRadius: 16,
     alignItems: 'center',
   },
   addButtonText: {
-    color: '#fff',
+    color: COLORS.white,
     fontSize: 16,
     fontWeight: '600',
   },
@@ -2260,23 +2225,23 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    padding: 20,
-    backgroundColor: COLORS.tileBackground,
-    borderBottomWidth: 1,
-    borderBottomColor: '#e0e0e0',
+    paddingVertical: 12,
   },
   listTitle: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    color: '#333',
+    fontFamily: FONTS.display,
+    fontSize: 19,
+    color: COLORS.black,
   },
   totalText: {
-    fontSize: 18,
+    fontSize: 15,
     fontWeight: '600',
-    color: '#d32f2f',
+    color: COLORS.income,
   },
   list: {
-    paddingBottom: 20,
+    backgroundColor: COLORS.tileBackground,
+    borderRadius: 24,
+    overflow: 'hidden',
+    marginBottom: 20,
   },
   expenseItem: {
     flexDirection: 'row',
@@ -2286,7 +2251,7 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 1,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: COLORS.lightGray,
   },
   expenseInfo: {
     flex: 1,
@@ -2294,31 +2259,30 @@ const styles = StyleSheet.create({
   expenseCategory: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#333',
+    color: COLORS.black,
     marginBottom: 4,
   },
   expensePlace: {
     fontSize: 14,
-    color: '#666',
-    fontStyle: 'italic',
+    color: COLORS.gray,
     marginBottom: 2,
   },
   expenseDescription: {
     fontSize: 14,
-    color: '#555',
+    color: COLORS.gray,
     marginBottom: 2,
   },
   expenseDate: {
     fontSize: 14,
-    color: '#999',
+    color: COLORS.gray,
   },
   expenseRight: {
     alignItems: 'flex-end',
   },
   expenseAmount: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: 'bold',
-    color: '#d32f2f',
+    color: COLORS.expense,
     marginBottom: 4,
   },
   expenseActions: {
@@ -2328,25 +2292,27 @@ const styles = StyleSheet.create({
   },
   editButton: {
     fontSize: 14,
-    color: COLORS.primary,
+    fontWeight: '600',
+    color: COLORS.accent,
   },
   deleteButton: {
     fontSize: 14,
-    color: '#d32f2f',
+    fontWeight: '600',
+    color: COLORS.error,
   },
   editForm: {
     backgroundColor: COLORS.tileBackground,
     padding: 16,
     marginBottom: 1,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: COLORS.lightGray,
     borderTopWidth: 2,
     borderTopColor: COLORS.primary,
   },
   editFormTitle: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#333',
+    color: COLORS.black,
     marginBottom: 16,
   },
   editButtons: {
@@ -2356,15 +2322,15 @@ const styles = StyleSheet.create({
   },
   cancelButton: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
+    backgroundColor: COLORS.offWhite,
     padding: 12,
-    borderRadius: 8,
+    borderRadius: 16,
     alignItems: 'center',
     borderWidth: 1,
     borderColor: COLORS.lightGray,
   },
   cancelButtonText: {
-    color: '#666',
+    color: COLORS.gray,
     fontSize: 16,
     fontWeight: '600',
   },
@@ -2372,19 +2338,20 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: COLORS.primary,
     padding: 12,
-    borderRadius: 8,
+    borderRadius: 16,
     alignItems: 'center',
   },
   saveButtonText: {
-    color: '#fff',
+    color: COLORS.white,
     fontSize: 16,
     fontWeight: '600',
   },
   emptyText: {
     textAlign: 'center',
-    color: '#999',
-    marginTop: 40,
-    fontSize: 16,
+    color: COLORS.gray,
+    padding: 24,
+    fontSize: 14,
+    lineHeight: 20,
   },
   incomeItem: {
     flexDirection: 'row',
@@ -2394,7 +2361,7 @@ const styles = StyleSheet.create({
     padding: 16,
     marginBottom: 1,
     borderBottomWidth: 1,
-    borderBottomColor: '#f0f0f0',
+    borderBottomColor: COLORS.lightGray,
   },
   incomeInfo: {
     flex: 1,
@@ -2402,38 +2369,38 @@ const styles = StyleSheet.create({
   incomeCategory: {
     fontSize: 16,
     fontWeight: '600',
-    color: '#333',
+    color: COLORS.black,
     marginBottom: 4,
   },
   incomeDate: {
     fontSize: 14,
-    color: '#999',
+    color: COLORS.gray,
   },
   incomeRight: {
     alignItems: 'flex-end',
   },
   incomeAmount: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: 'bold',
-    color: COLORS.primary,
+    color: COLORS.income,
     marginBottom: 4,
   },
   section: {
-    padding: 20,
+    paddingVertical: 12,
   },
   sectionTitle: {
-    fontSize: 22,
-    fontWeight: 'bold',
-    color: '#333',
+    fontFamily: FONTS.display,
+    fontSize: 19,
+    color: COLORS.black,
     marginBottom: 12,
   },
   budgetCard: {
     backgroundColor: COLORS.tileBackground,
     padding: 16,
-    borderRadius: 8,
+    borderRadius: 24,
     marginBottom: 12,
     borderWidth: 1,
-    borderColor: '#e0e0e0',
+    borderColor: COLORS.lightGray,
   },
   budgetHeader: {
     flexDirection: 'row',
@@ -2449,16 +2416,16 @@ const styles = StyleSheet.create({
   budgetCategory: {
     fontSize: 18,
     fontWeight: 'bold',
-    color: '#333',
+    color: COLORS.black,
     marginBottom: 4,
   },
   budgetPeriod: {
     fontSize: 14,
-    color: '#666',
+    color: COLORS.gray,
   },
   budgetCategories: {
     fontSize: 12,
-    color: '#888',
+    color: COLORS.gray,
     marginTop: 4,
   },
   categoryChipContainer: {
@@ -2477,7 +2444,7 @@ const styles = StyleSheet.create({
   },
   categoryChipText: {
     fontSize: 12,
-    color: '#333',
+    color: COLORS.black,
   },
   budgetActions: {
     flexDirection: 'row',
@@ -2494,22 +2461,22 @@ const styles = StyleSheet.create({
   budgetSpent: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#333',
+    color: COLORS.black,
   },
   budgetTotal: {
     fontSize: 14,
     fontWeight: '600',
-    color: '#666',
+    color: COLORS.gray,
   },
   goToGraphsButton: {
     backgroundColor: COLORS.primary,
     padding: 16,
-    borderRadius: 8,
+    borderRadius: 16,
     alignItems: 'center',
     marginTop: 10,
   },
   goToGraphsButtonText: {
-    color: '#fff',
+    color: COLORS.white,
     fontSize: 18,
     fontWeight: '600',
   },
@@ -2524,8 +2491,8 @@ const styles = StyleSheet.create({
     flexBasis: '47%',
     paddingVertical: 8,
     paddingHorizontal: 8,
-    borderRadius: 6,
-    backgroundColor: '#e0e0e0',
+    borderRadius: 12,
+    backgroundColor: COLORS.lightGray,
     borderWidth: 1,
     borderColor: COLORS.lightGray,
     alignItems: 'center',
@@ -2546,8 +2513,8 @@ const styles = StyleSheet.create({
     flexBasis: '30%',
     paddingVertical: 8,
     paddingHorizontal: 6,
-    borderRadius: 6,
-    backgroundColor: '#e0e0e0',
+    borderRadius: 12,
+    backgroundColor: COLORS.lightGray,
     borderWidth: 1,
     borderColor: COLORS.lightGray,
     alignItems: 'center',
@@ -2556,31 +2523,31 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingVertical: 8,
     paddingHorizontal: 10,
-    borderRadius: 6,
-    backgroundColor: '#e0e0e0',
+    borderRadius: 12,
+    backgroundColor: COLORS.lightGray,
     alignItems: 'center',
     borderWidth: 2,
     borderColor: 'transparent',
     minHeight: 36,
   },
   periodButtonActive: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
+    backgroundColor: COLORS.accent,
+    borderColor: COLORS.accent,
   },
   periodText: {
     fontSize: 12,
-    color: '#666',
+    color: COLORS.gray,
     fontWeight: '600',
   },
   periodTextActive: {
-    color: '#fff',
+    color: COLORS.white,
   },
   recurringContainer: {
     marginBottom: 20,
   },
   recurringDescription: {
     fontSize: 12,
-    color: '#666',
+    color: COLORS.gray,
     marginBottom: 8,
     marginTop: 4,
   },
@@ -2591,7 +2558,7 @@ const styles = StyleSheet.create({
   },
   switchLabel: {
     fontSize: 16,
-    color: '#333',
+    color: COLORS.black,
     fontWeight: '500',
   },
 });
